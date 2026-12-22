@@ -1,13 +1,28 @@
 {
   "name": "card-desk",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scripts": {
-    "test": "node tests/unit.mjs && node tests/offline.js",
+    "test": "node tests/unit.mjs && node tests/offline.js && node tests/look.js",
     "test:sync": "node tests/sync.js"
   },
   "devDependencies": {
     "pg": "^8.23.1",
     "playwright": "^1.66.1"
+  },
+  "look": {
+    "app": "card-desk",
+    "settings": "?demo=1#data",
+    "phone": [
+      "?demo=1#rip",
+      "?demo=1#buy",
+      "?demo=1#pulls",
+      "?demo=1#data",
+      "#rip"
+    ],
+    "echo": [
+      "echo/?demo=1",
+      "echo/"
+    ]
   }
 }

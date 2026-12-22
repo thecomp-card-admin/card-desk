@@ -6,6 +6,7 @@ import { pullsFile, validEpisode, NEED } from './export.js';
 import { fmt } from '../kit/fmt.js';
 import { mountBackup, demoBanner, toast } from '../kit/backup.js';
 import { registerSW, wireInstall, wireOnline } from '../kit/pwa.js';
+import { rippyHtml } from './rippy.js';
 import { wireSwipe } from '../kit/swipe.js';
 import { mountAccount, mountSyncChip } from '../kit/account-ui.js';
 
@@ -141,7 +142,7 @@ function vRip() {
   const d = store.get(), s = A.live(d);
   if (!s) {
     const open = d.sessions.filter(function (x) { return !x.done; });
-    view.innerHTML = '<section class="card"><h1>Start a rip</h1><form id="rf"><div class="fields">' +
+    view.innerHTML = rippyHtml(null) + '<section class="card"><h1>Start a rip</h1><form id="rf"><div class="fields">' +
       '<label class="wide">Episode id<input id="rE" placeholder="Folder name of the video" required></label><label class="wide">Product<input id="rP" placeholder="What you are opening"></label>' +
       '<label>All-in cost $<input id="rC" inputmode="decimal"></label><label>Packs<input id="rN" inputmode="numeric"></label></div><p class="small muted">The episode id is where the pull list lands for the edit, so use the video folder name exactly.</p><button class="btn" type="submit">Set up the rip</button></form></section>' +
       (open.length ? '<section class="card"><h2>Pick up where you left off</h2>' + open.map(function (x) { return '<button class="line" type="button" data-go="' + x.id + '"><span class="t">' + x.pack + ' pk</span><span>' + esc(x.product || x.episode) + '<small>' + esc(x.episode) + '</small></span><span class="v">Open</span></button>'; }).join('') + '</section>' : '');
@@ -154,8 +155,8 @@ function vRip() {
     return;
   }
   const t = totals(s, d.pulls), c = clipNow(s), mine = d.pulls.filter(function (p) { return p.ses === s.id; }).sort(function (a, b) { return b.at - a.at; });
-  view.innerHTML = '<section class="card"><div class="row between gap"><span><span class="dot' + (c ? ' on' : '') + '"></span>' + (c ? 'Clip ' + c.n : 'Clock is stopped') + '</span><span class="clock" id="clk" style="font-size:1.4rem">' + (c ? stamp(clipTime(c, Date.now())) : '--:--') + '</span></div>' +
-    '<div class="row wrap gap" style="margin-top:.6rem"><button class="btn' + (c ? ' ghost' : '') + '" id="cam" style="flex:1">' + (c ? 'Stop the clock' : 'Start the clock') + '</button></div>' +
+  view.innerHTML = rippyHtml(s, d.pulls, t) +
+    '<section class="card"><div class="row between gap"><span><span class="dot' + (c ? ' on' : '') + '"></span>' + (c ? 'Clip ' + c.n : 'Clock is stopped') + '<br><span class="clock" id="clk" style="font-size:1.4rem">' + (c ? stamp(clipTime(c, Date.now())) : '--:--') + '</span></span><button class="btn' + (c ? ' ghost' : '') + '" id="cam">' + (c ? 'Stop the clock' : 'Start the clock') + '</button></div>' +
     (c ? '' : '<p class="small muted" style="margin:.5rem 0 0">Tap it the moment you hit record, and again when you stop, so pull times match the footage.</p>') + '</section>' +
     '<section class="card"><p class="muted" style="margin:0">Pulled so far</p><div class="big">' + fmt.money(t.pulled) + '</div>' + costLine(t) +
     '<div class="row between gap" style="margin-top:.6rem"><button class="btn ghost" id="pkM" aria-label="One pack back">−</button><span>Pack <b>' + s.pack + '</b>' + (s.packs ? ' of ' + s.packs : '') + '</span><button class="btn ghost" id="pkP" aria-label="Next pack">+</button></div></section>' +
@@ -246,13 +247,14 @@ function vData() {
   const d = store.get();
   view.innerHTML = '<section class="card"><h1>Comps feed</h1><p>' + (d.comps.length ? '<b>' + fmt.plural(d.comps.length, 'comp') + '</b> loaded, built ' + fmt.date(d.feed.gen.slice(0, 10) + 'T12:00') + '.' : 'No comps loaded. Every price will read ' + NEED + ' until you load the feed file.') + '</p><label class="btn">Load feed file<input type="file" id="feed" accept="application/json,.json" hidden></label><p class="small muted">Prices only come in this way. Load it on one device and it syncs to the rest.</p></section>' +
     '<section class="card"><h2>Your numbers</h2><form id="sf"><div class="fields"><label>Selling fees %<input id="sF" inputmode="decimal" value="' + esc(d.set.feePct) + '"></label><label>Shipping a card $<input id="sS" inputmode="decimal" value="' + esc(d.set.ship) + '"></label><label>Your sales tax %<input id="sT" inputmode="decimal" value="' + esc(d.set.taxPct || '') + '"></label><label>Room to resell %<input id="sM" inputmode="decimal" value="' + esc(d.set.marginPct) + '"></label></div><button class="btn" style="margin-top:.75rem">Save</button></form></section>' +
-    '<section class="card"><h2>Account and sync</h2><div id="account"></div></section><section class="card"><h2>Backup</h2><div id="backup"></div></section>' +
+    '<section class="card"><h2>Light or dark</h2><div id="look"></div><p class="small muted" style="margin:.5rem 0 0">Auto follows this device. On the Echo it also goes dark from 9 PM to 6 AM.</p></section><section class="card"><h2>Account and sync</h2><div id="account"></div></section><section class="card"><h2>Backup</h2><div id="backup"></div></section>' +
     '<section class="card"><p class="small"><a href="echo/">Open the Echo scoreboard</a> · <a href="?demo=1">Demo data</a> · <a href="./">Real data</a></p></section>';
   $('feed').addEventListener('change', function (e) {
     const f = e.target.files && e.target.files[0]; if (!f) return;
     f.text().then(function (t) { const r = A.loadFeed(t); toast(r.ok ? fmt.plural(r.comps.length, 'comp') + ' loaded' + (r.bad ? ', ' + r.bad + ' skipped with no source' : '') : r.error, !r.ok); if (r.ok) vData(); });
   });
   $('sf').addEventListener('submit', function (e) { e.preventDefault(); A.saveSet({ feePct: Math.min(99, Math.max(0, num(val('sF')) || 0)), ship: num(val('sS')) || 0, taxPct: num(val('sT')) || 0, marginPct: Math.min(100, Math.max(0, num(val('sM')) || 0)) }); toast('Saved'); });
+  CompLook.mount($('look'));
   mountAccount($('account'), A.acct, A.sync, { store: store, hasData: A.hasUserData, demo: store.demo });
   mountBackup($('backup'), store, { onImport: vData });
 }

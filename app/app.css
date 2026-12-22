@@ -1,4 +1,4 @@
-/* Card Desk layout only (sizes and structure). The look comes from theme.css once VP picks it. */
+/* Card Desk layout only (sizes and structure). The look lives in theme.css. */
 .seg { display: flex; gap: .4rem; margin-bottom: .75rem; }
 .seg button { flex: 1; min-height: 44px; font: inherit; font-weight: 600; color: var(--text); background: var(--surface-2); border: var(--border-w) solid var(--line); border-radius: var(--btn-radius); cursor: pointer; }
 .seg button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
