@@ -1,4 +1,5 @@
 // Light / dark checks for any slate app (Comp Kit v0.5). Copy into the app; screens come from package.json:
+//   (add clicks after a screen with " >> ": "?demo=1#play >> #lock")
 //   "look": { "app": "card-desk", "phone": ["?demo=1#rip", ...], "echo": ["echo/?demo=1"], "only": "dark" (optional) }
 // Run: CHROME=/path/to/chrome SHOTS=dir node tests/look.js
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -41,7 +42,9 @@ function contrast() {
     const p = await c.newPage(); p.on('pageerror', function (e) { errs.push(String(e)); });
     if (at.hour != null) { const d = new Date(); d.setHours(at.hour, 5, 0, 0); await p.clock.install({ time: d }); }
     if (pref) await p.addInitScript(function (x) { localStorage.setItem(x[0], x[1]); }, [KEY, pref]);
-    await p.goto(url + u); await p.waitForTimeout(at.hour != null ? 150 : 450); return p;
+    const go = u.split(' >> '); await p.goto(url + go[0]); await p.waitForTimeout(at.hour != null ? 150 : 450);
+    for (const k of go.slice(1)) { await p.click(k); await p.waitForTimeout(60); }
+    return p;
   };
   const look = function (p) { return p.evaluate(function () { return document.documentElement.getAttribute('data-look'); }); };
   const looks = L.only ? [L.only] : ['light', 'dark'], PH = { width: 390, height: 844 }, SM = { width: 360, height: 640 }, EC = { width: 1280, height: 800 };
@@ -50,7 +53,7 @@ function contrast() {
     const p = await open(s[0], L.only ? null : v, s[1], { hour: null }), t = v + ' ' + s[0].width + ' ' + s[1];
     const o = await p.evaluate(function () { return { x: document.documentElement.scrollWidth - innerWidth, y: document.documentElement.scrollHeight - innerHeight }; }), c = await p.evaluate(contrast);
     check(t + ': readable, fits', !c.length && o.x <= 0 && (s[0] !== EC || o.y <= 1) && (await look(p)) === v, JSON.stringify([c, o]));
-    if (process.env.SHOTS && s[0] !== SM) await p.screenshot({ path: process.env.SHOTS + '/' + PKG.name + '_' + v + '_' + s[1].replace(/[^a-z0-9]+/gi, '-') + '.png' });
+    if (process.env.SHOTS && s[0] !== SM) await p.screenshot({ path: process.env.SHOTS + '/' + PKG.name + '_' + v + '_' + s[1].replace(/[^a-z0-9]+/gi, '-').slice(0, 60) + '.png' });
     await p.context().close();
   }
   if (!L.only) {
