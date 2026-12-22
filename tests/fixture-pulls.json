@@ -1,0 +1,67 @@
+{
+ "schema": "card-desk/pulls",
+ "v": 1,
+ "episode": "ep-1",
+ "gen": "GEN",
+ "sessions": [
+  {
+   "session": "s",
+   "product": "Box",
+   "all_in_cost": 100,
+   "packs": 10,
+   "clips": [
+    {
+     "clip": 1,
+     "offset_s": 5,
+     "length_s": 65
+    },
+    {
+     "clip": 2,
+     "offset_s": 0,
+     "length_s": null
+    }
+   ],
+   "pulls": [
+    {
+     "n": 1,
+     "clip": 1,
+     "t_s": 35,
+     "t": "00:35",
+     "session_t_s": 35,
+     "tier": "color",
+     "card": "A",
+     "serial": "1/5",
+     "note": "",
+     "price": "$42.00",
+     "comp": {
+      "median": 42,
+      "n": 6,
+      "asof": "2026-12-14",
+      "source": "eBay sold, 30-day median",
+      "board_id": "a"
+     }
+    },
+    {
+     "n": 2,
+     "clip": 2,
+     "t_s": 6,
+     "t": "00:06",
+     "session_t_s": 71,
+     "tier": "hit",
+     "card": "B",
+     "serial": "",
+     "note": "",
+     "price": "[NEED COMP]",
+     "comp": null
+    }
+   ],
+   "totals": {
+    "pulls": 2,
+    "priced": 1,
+    "need_comp": 1,
+    "comps_total": 42,
+    "difference": -58
+   }
+  }
+ ]
+}

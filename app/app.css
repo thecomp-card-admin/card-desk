@@ -1,0 +1,51 @@
+/* Card Desk layout only (sizes and structure). The look comes from theme.css once VP picks it. */
+.seg { display: flex; gap: .4rem; margin-bottom: .75rem; }
+.seg button { flex: 1; min-height: 44px; font: inherit; font-weight: 600; color: var(--text); background: var(--surface-2); border: var(--border-w) solid var(--line); border-radius: var(--btn-radius); cursor: pointer; }
+.seg button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem .75rem; }
+.fields .wide { grid-column: 1 / -1; }
+.fields label { display: flex; flex-direction: column; gap: .25rem; font-size: .9rem; }
+.fields input, .fields select { width: 100%; min-width: 0; font-size: 1rem; }
+.big { font-size: 2.6rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.need { color: var(--warn); font-weight: 700; }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: .35rem .75rem; margin: 0; font-variant-numeric: tabular-nums; }
+.kv dt { margin: 0; } .kv dd { margin: 0; text-align: right; font-weight: 600; }
+.tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+.tiers .btn { min-height: 72px; font-size: 1.15rem; padding: .5rem; }
+.line { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr) auto; gap: .6rem; align-items: center; width: 100%; min-height: 52px; padding: .4rem 0; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--text); font: inherit; cursor: pointer; }
+.line:last-child { border-bottom: 0; }
+.line .t { font-variant-numeric: tabular-nums; color: var(--muted); }
+.line .v { font-weight: 700; font-variant-numeric: tabular-nums; }
+.line small { display: block; color: var(--muted); }
+.clock { font-variant-numeric: tabular-nums; font-weight: 700; }
+.dot { display: inline-block; width: .7em; height: .7em; border-radius: 50%; background: var(--muted); margin-right: .4em; }
+.dot.on { background: var(--bad); }
+.pick { border: 1px solid var(--line); border-radius: var(--btn-radius); overflow: hidden; }
+.pick button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; width: 100%; min-height: 52px; padding: .5rem .75rem; text-align: left; background: var(--surface-2); color: var(--text); border: 0; border-bottom: 1px solid var(--line); font: inherit; cursor: pointer; }
+.pick button:last-child { border-bottom: 0; }
+.pick small { display: block; color: var(--muted); }
+.sheet { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.6); overflow-y: auto; padding: 6vh .75rem 40vh; }
+.sheet > .card { max-width: 34rem; margin: 0 auto; }
+.bars { display: flex; align-items: flex-end; gap: 2px; height: 90px; }
+.bars i { flex: 1; background: var(--accent); min-height: 2px; }
+.bars i.lo { background: var(--bad); }
+.verdict { font-size: 1.3rem; font-weight: 700; }
+
+/* Echo scoreboard, 1280x800, no scrolling */
+.echo .sb { display: grid; grid-template-columns: 1.25fr 1fr; grid-template-rows: auto minmax(0, 1fr) auto; gap: 18px 24px; padding: 20px 28px; flex: 1; min-height: 0; }
+.echo .sb-top { grid-column: 1 / -1; display: flex; align-items: center; gap: 20px; font-size: 1.15rem; }
+.echo .sb-top .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.echo .sb .clock { font-size: 2rem; }
+.echo .sb-main { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.echo .sb-main .huge { font-size: 8.6rem; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.echo .sb-main .bar { height: 26px; margin: 18px 0 14px; }
+.echo .sb-side { min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.echo .sb-side .line { min-height: 64px; font-size: 1.05rem; grid-template-columns: 5rem minmax(0,1fr) auto; cursor: default; }
+.echo .sb-side .line span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.echo .sb-foot { grid-column: 1 / -1; display: grid; grid-template-columns: 1.2fr 1.2fr 1.2fr 1fr .8fr 1.1fr; gap: 14px; }
+.echo .sb-foot .btn { min-height: 132px; font-size: 1.5rem; padding: .5rem; }
+.echo .center { flex: 1; display: grid; place-content: center; text-align: center; gap: 24px; padding: 40px; }
+.echo .toast { font-size: 1.1rem; }
+
+/* Messages never block a tap during a rip. */
+.toast { pointer-events: none; }

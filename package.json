@@ -1,0 +1,13 @@
+{
+  "name": "card-desk",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "test": "node tests/unit.mjs && node tests/offline.js",
+    "test:sync": "node tests/sync.js"
+  },
+  "devDependencies": {
+    "pg": "^8.23.1",
+    "playwright": "^1.66.1"
+  }
+}

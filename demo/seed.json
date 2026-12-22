@@ -1,0 +1,249 @@
+{
+ "schema": 1,
+ "data": {
+  "set": {
+   "feePct": 13.25,
+   "ship": 1.36,
+   "taxPct": 0,
+   "marginPct": 20,
+   "cash": 200,
+   "live": "s1"
+  },
+  "feed": {
+   "gen": "2026-12-14"
+  },
+  "sessions": [
+   {
+    "id": "s1",
+    "episode": "demo-episode",
+    "product": "Demo Hobby Box",
+    "cost": 120,
+    "packs": 20,
+    "pack": 11,
+    "clips": [
+     {
+      "n": 1,
+      "at": 1797898208000,
+      "off": 0,
+      "len": 900
+     },
+     {
+      "n": 2,
+      "at": 1797899128000,
+      "off": 0,
+      "len": null
+     }
+    ],
+    "made": 1797898200000,
+    "done": false
+   }
+  ],
+  "pulls": [
+   {
+    "id": "p1",
+    "ses": "s1",
+    "clip": 1,
+    "at": 1797898303000,
+    "nudge": 0,
+    "tier": "base",
+    "card": "",
+    "serial": "",
+    "note": "",
+    "comp": null
+   },
+   {
+    "id": "p2",
+    "ses": "s1",
+    "clip": 1,
+    "at": 1797898339000,
+    "nudge": 0,
+    "tier": "color",
+    "card": "Rookie catcher, chrome",
+    "serial": "",
+    "note": "",
+    "comp": {
+     "id": "demo-2",
+     "median": 3.25,
+     "n": 18,
+     "asof": "2026-12-14",
+     "source": "Demo comp, not a real sale"
+    }
+   },
+   {
+    "id": "p3",
+    "ses": "s1",
+    "clip": 1,
+    "at": 1797898448000,
+    "nudge": 0,
+    "tier": "base",
+    "card": "",
+    "serial": "",
+    "note": "",
+    "comp": null
+   },
+   {
+    "id": "p4",
+    "ses": "s1",
+    "clip": 1,
+    "at": 1797898610000,
+    "nudge": 0,
+    "tier": "color",
+    "card": "All-star insert",
+    "serial": "",
+    "note": "",
+    "comp": {
+     "id": "demo-3",
+     "median": 1.75,
+     "n": 24,
+     "asof": "2026-12-14",
+     "source": "Demo comp, not a real sale"
+    }
+   },
+   {
+    "id": "p5",
+    "ses": "s1",
+    "clip": 1,
+    "at": 1797898774000,
+    "nudge": 0,
+    "tier": "color",
+    "card": "Gold insert",
+    "serial": "",
+    "note": "",
+    "comp": null
+   },
+   {
+    "id": "p6",
+    "ses": "s1",
+    "clip": 2,
+    "at": 1797899246000,
+    "nudge": 0,
+    "tier": "hit",
+    "card": "Veteran pitcher auto",
+    "serial": "",
+    "note": "",
+    "comp": {
+     "id": "demo-4",
+     "median": 18.5,
+     "n": 4,
+     "asof": "2026-12-14",
+     "source": "Demo comp, not a real sale"
+    }
+   },
+   {
+    "id": "p7",
+    "ses": "s1",
+    "clip": 2,
+    "at": 1797899538000,
+    "nudge": 0,
+    "tier": "base",
+    "card": "",
+    "serial": "",
+    "note": "",
+    "comp": null
+   },
+   {
+    "id": "p8",
+    "ses": "s1",
+    "clip": 2,
+    "at": 1797899976000,
+    "nudge": 0,
+    "tier": "hit",
+    "card": "Rookie shortstop, blue refractor",
+    "serial": "112/150",
+    "note": "",
+    "comp": {
+     "id": "demo-1",
+     "median": 42.0,
+     "n": 6,
+     "asof": "2026-12-14",
+     "source": "Demo comp, not a real sale"
+    }
+   }
+  ],
+  "boxes": [],
+  "buys": [
+   {
+    "id": "y1",
+    "card": "All-star insert",
+    "paid": 1,
+    "comp": {
+     "id": "demo-3",
+     "median": 1.75,
+     "n": 24,
+     "asof": "2026-12-14",
+     "source": "Demo comp, not a real sale"
+    },
+    "at": 1797900000000
+   }
+  ],
+  "comps": [
+   {
+    "id": "demo-1",
+    "card": "Rookie shortstop, blue refractor /150",
+    "ep": "demo",
+    "product": "Demo Hobby Box",
+    "median": 42.0,
+    "n": 6,
+    "asof": "2026-12-14",
+    "source": "Demo comp, not a real sale"
+   },
+   {
+    "id": "demo-2",
+    "card": "Rookie catcher, chrome",
+    "ep": "demo",
+    "product": "Demo Hobby Box",
+    "median": 3.25,
+    "n": 18,
+    "asof": "2026-12-14",
+    "source": "Demo comp, not a real sale"
+   },
+   {
+    "id": "demo-3",
+    "card": "All-star insert",
+    "ep": "demo",
+    "product": "Demo Hobby Box",
+    "median": 1.75,
+    "n": 24,
+    "asof": "2026-12-14",
+    "source": "Demo comp, not a real sale"
+   },
+   {
+    "id": "demo-4",
+    "card": "Veteran pitcher auto",
+    "ep": "demo",
+    "product": "Demo Hobby Box",
+    "median": 18.5,
+    "n": 4,
+    "asof": "2026-12-14",
+    "source": "Demo comp, not a real sale"
+   },
+   {
+    "id": "demo-5",
+    "card": "Rookie outfielder, gold /50",
+    "ep": "demo",
+    "product": "Demo Hobby Box",
+    "median": 21.0,
+    "n": 3,
+    "asof": "2026-12-14",
+    "source": "Demo comp, not a real sale"
+   }
+  ],
+  "drops": [
+   {
+    "id": "dd1",
+    "product": "Demo Baseball Hobby Box",
+    "date": "2099-01-06",
+    "call": "watch",
+    "src": "feed"
+   },
+   {
+    "id": "dd2",
+    "product": "Demo Football Value Box",
+    "date": "2099-01-20",
+    "call": "rip",
+    "src": "feed"
+   }
+  ],
+  "anchor": 1797900000000
+ }
+}

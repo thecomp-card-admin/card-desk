@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Build the one-way comps feed for Card Desk and Guess the Comp from the Board's Cards tab.
+
+Input:  the JSON of a readCells call on the Cards tab ({"rows": {"1": [...], ...}}).
+Output: {"v":1,"kind":"card-feed","gen":...,"comps":[...],"drops":[...]}
+
+A row becomes a comp only when all of this is true:
+  - a median above $0 with n >= 1 sold listings
+  - its notes hold a piece that states that same median, with a date (so the number has a basis)
+  - that piece is not an estimate, a bulk rate, a proposal or [NEED COMP]
+  - the card is identified (no "?", "unverified", "unconfirmed" in its name)
+Everything else is left out and shows as [NEED COMP] in the apps. Nothing is ever filled in by hand.
+
+Usage: build_feed.py cards.json out.json [--episodes 1,2,3] [--min-n 1] [--drops releases.json] [--report]
+"""
+import argparse, datetime, json, re, sys
+
+MON = {m: i + 1 for i, m in enumerate('Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split())}
+MRE = '(?:' + '|'.join(MON) + ')'
+DATE = re.compile(r'(?:(\d{1,2}) (' + MRE + r')\b|\b(' + MRE + r') (\d{1,2})\b)')
+NOT_A_COMP = re.compile(r'\bTIER: EST|\bEST \$|\bestimate|\bbulk rate|PROPOSAL|NOT a comp|not a firm comp|still \[NEED COMP\]|\[NEED COMP\]', re.I)
+UNSURE = re.compile(r'\?|unverified|unconfirmed|not read|not visible|assumed|best match|by comparison', re.I)
+
+
+def cell(c):
+    if isinstance(c, dict):
+        if 'value' in c:
+            return cell(c['value'])
+        for k in ('number', 'markdown', 'shown', 'date'):
+            if k in c:
+                return c[k]
+        return None
+    return c
+
+
+def text(c):
+    v = cell(c)
+    return '' if v is None else str(v)
+
+
+def num(c):
+    v = cell(c)
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return float(v)
+    try:
+        return float(str(v).replace('$', '').replace(',', ''))
+    except ValueError:
+        return None
+
+
+def parse_date(m, today):
+    d, mo = (int(m.group(1)), MON[m.group(2)]) if m.group(1) else (int(m.group(4)), MON[m.group(3)])
+    y = today.year if (mo, d) <= (today.month, today.day) else today.year - 1
+    try:
+        return datetime.date(y, mo, d)
+    except ValueError:
+        return None
+
+
+WINDOW = re.compile(r'30d[^|$]{0,12}?(' + MRE + r' \d{1,2})\s*-\s*(?:(' + MRE + r') )?(\d{1,2})\b')
+
+
+def basis(notes, median, n, today):
+    """Date of the pull that states this exact median with this exact n. None if no note does.
+
+    The median and its n must sit together ("median $1.99, n=4" / "n=1 ($0.99, 16 Nov"). The date is the end of
+    the 30-day window if the note gives one, else the pull date written just before the number."""
+    m2 = r'\$' + re.escape('%.2f' % median) + r'(?!\d)'
+    if median == int(median):
+        m2 = r'\$' + str(int(median)) + r'(?:\.00)?(?![\d.]\d)'
+    n = int(n)
+    forms = [r'median\s*' + m2 + r'[^|$]{0,12}?n\s*=\s*%d\b' % n, r'n\s*=\s*%d\b[^|$]{0,16}?median\s*' % n + m2]
+    if n == 1:
+        forms.append(r'n\s*=\s*1 \(' + m2)
+    best = None
+    for piece in notes.split('|'):
+        for f in forms:
+            for hit in re.finditer(f, piece, re.I):
+                before = piece[:hit.start()]
+                if re.search(r'90d[^|.;]{0,60}$', before) or NOT_A_COMP.search(piece[max(0, hit.start() - 80):hit.end() + 40]):
+                    continue
+                if re.search(r'(?:was|Earlier:?|exact-title)[^.;|]{0,40}$', before):
+                    continue
+                w = None
+                for x in WINDOW.finditer(piece):
+                    w = x
+                d = None
+                if w:
+                    mo = w.group(2) or w.group(1).split()[0]
+                    d = parse_date(re.match(DATE, '%s %s' % (mo, w.group(3))), today)
+                if not d:
+                    ds = [y for y in (parse_date(z, today) for z in DATE.finditer(re.sub(r'(?i)list[- ]by[^.;|]{0,16}', '', before))) if y]
+                    d = max(ds) if ds else None      # sale dates are never later than the pull date
+                if d and (best is None or d > best):
+                    best = d
+    return best
+
+
+def clean_name(s):
+    """Card name only: drop production notes, keep the parts a buyer would type."""
+    s = re.sub(r'\*+', '', s)
+    s = re.sub(r'\s*\([^()]*(?:Ep \d|IMG_|\bread\b|excl|copy|Editor|Requests|D2|name|front|frame|on-screen|footage|script|serial|look|Pro\b)[^()]*\)?', '', s)
+    s = re.sub(r'\s+', ' ', s).strip(' ,;')
+    return s
+
+
+def ep_key(v):
+    s = str(v)
+    m = re.match(r'^(?:Ep )?(\d+)(?:\.0)?\b', s)
+    return m.group(1) if m else s
+
+
+def slug(s):
+    return re.sub(r'-+', '-', re.sub(r'[^a-z0-9]+', '-', s.lower())).strip('-')[:70]
+
+
+def build(rows, today, episodes=None, min_n=1, products=None):
+    out, skipped, seen = [], [], set()
+    for r in sorted(rows, key=int):
+        row = rows[r] + [None] * 15
+        if r == '1':
+            continue
+        name, ep = text(row[1]), ep_key(cell(row[0]))
+        if not name or name.startswith('TOTAL') or name.startswith('Bulk') or name.startswith('Other notables'):
+            continue
+        if episodes and ep not in episodes:
+            continue
+        med, n = num(row[4]), num(row[5])
+        why = None
+        if not med or med <= 0 or not n or n < 1:
+            why = 'no sold comp'
+        elif UNSURE.search(name):
+            why = 'card not confirmed'
+        elif n < min_n:
+            why = 'n below %d' % min_n
+        else:
+            asof = basis(text(row[10]) + '|' + text(row[14]), med, n, today)
+            if not asof:
+                why = 'no dated basis for the median'
+        if why:
+            skipped.append((r, name[:60], why)); continue
+        nm = clean_name(name)
+        cid = slug(ep + '-' + nm)
+        if cid in seen:
+            continue
+        seen.add(cid)
+        c = {'id': cid, 'card': nm, 'ep': ep, 'median': round(med, 2), 'n': int(n), 'asof': asof.isoformat(), 'source': 'eBay sold, 30-day median'}
+        if products and ep in products:
+            c['product'] = products[ep]
+        out.append(c)
+    return out, skipped
+
+
+def drops(path):
+    d = json.load(open(path, encoding='utf-8-sig'))
+    res = []
+    for it in d.get('items', []):
+        if re.match(r'^\d{4}-\d\d-\d\d$', str(it.get('date', ''))):
+            res.append({'id': slug(it['product']), 'product': it['product'], 'date': it['date'], 'call': it.get('call', '')})
+    return res
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument('cards'); a.add_argument('out')
+    a.add_argument('--episodes'); a.add_argument('--min-n', type=int, default=1)
+    a.add_argument('--products'); a.add_argument('--drops'); a.add_argument('--today'); a.add_argument('--report', action='store_true')
+    o = a.parse_args()
+    today = datetime.date.fromisoformat(o.today) if o.today else datetime.date.today()
+    d = json.load(open(o.cards, encoding='utf-8-sig'))
+    d = d.get('value', d)
+    products = json.load(open(o.products, encoding='utf-8-sig')) if o.products else None
+    comps, skipped = build(d['rows'], today, set(o.episodes.split(',')) if o.episodes else None, o.min_n, products)
+    feed = {'v': 1, 'kind': 'card-feed', 'gen': today.isoformat(), 'comps': comps}
+    if o.drops:
+        feed['drops'] = drops(o.drops)
+    with open(o.out, 'w', encoding='utf-8') as f:
+        json.dump(feed, f, ensure_ascii=False, indent=1); f.write('\n')
+    print('%d comps, %d rows left out%s' % (len(comps), len(skipped), (', %d drops' % len(feed['drops'])) if o.drops else ''))
+    if o.report:
+        for c in comps:
+            print('  +', c['ep'], '|', c['card'], '|', c['median'], 'n', c['n'], c['asof'])
+        for s in skipped:
+            print('  -', *s, sep=' | ')
+
+
+if __name__ == '__main__':
+    sys.exit(main())
