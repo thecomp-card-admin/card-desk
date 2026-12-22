@@ -134,38 +134,10 @@ grant execute on function public.push_slate(text, jsonb) to authenticated;
 -- on conflict do nothing;
 
 -- ---------------------------------------------------------------------------------------------
--- LAPTOP KEY (12-21): lets the laptop copy pull lists next to the footage without an account or password.
--- The laptop makes a random 256-bit key and keeps it. Only its SHA-256 is stored here, so nothing in this
--- database (or this file) can be used to read anything. Read-only, per owner, per app. Turn a key off with:
---   update public.slate_keys set revoked_at = now() where name = 'laptop';
-create table if not exists public.slate_keys (
-  hash       text        primary key check (hash ~ '^[0-9a-f]{64}$'),
-  owner      uuid        not null references auth.users(id) on delete cascade,
-  name       text        not null default '' check (char_length(name) <= 64),
-  apps       text[]      not null,
-  created_at timestamptz not null default now(),
-  revoked_at timestamptz
-);
-alter table public.slate_keys enable row level security;   -- no policies: nobody reads it through the API
-revoke all on public.slate_keys from public, anon, authenticated;
-
-create or replace function public.read_slate(p_key text, p_app text, p_after bigint default 0, p_limit int default 1000)
-returns table (store text, id text, data jsonb, deleted boolean, seq bigint)
-language plpgsql stable security definer set search_path = '' as $$
-declare k public.slate_keys;
-begin
-  select * into k from public.slate_keys x
-    where x.hash = encode(sha256(convert_to(coalesce(p_key, ''), 'UTF8')), 'hex') and x.revoked_at is null and p_app = any (x.apps);
-  if not found then raise exception 'no access' using errcode = '42501'; end if;
-  return query select r.store, r.id, r.data, r.deleted, r.seq from public.slate_records r
-    where r.user_id = k.owner and r.app = p_app and r.seq > coalesce(p_after, 0) order by r.seq limit least(greatest(coalesce(p_limit, 1000), 1), 1000);
-end $$;
-revoke all on function public.read_slate(text, text, bigint, int) from public, anon, authenticated;
-grant execute on function public.read_slate(text, text, bigint, int) to anon;
-
--- One time per key, with the fingerprint the laptop printed (slate-export.ps1 -Setup). The owner is whoever already
--- shares with DeskHub, so no email is needed; it refuses to run if that is not exactly one person.
+-- CARD APPS GRANT (12-21, already run): the DeskHub Pi user may also read Card Desk and Guess the Comp, for the same
+-- owner as its first grants. The laptop gets pull lists from the Pi, so there is no extra user, key or password.
 --
--- insert into public.slate_keys (hash, owner, name, apps)
--- select 'FINGERPRINT', (select distinct g.owner from public.slate_grants g), 'laptop', array['card-desk', 'guess-the-comp']
--- on conflict (hash) do nothing;
+-- insert into public.slate_grants (owner, grantee, app)
+-- select distinct g.owner, g.grantee, a.app
+-- from public.slate_grants g cross join (values ('card-desk'), ('guess-the-comp')) a(app)
+-- on conflict do nothing;
