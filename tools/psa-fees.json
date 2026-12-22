@@ -1,0 +1,6 @@
+{
+ "asof": "2026-12-22",
+ "source": "https://www.psacard.com/services/tradingcardgrading",
+ "note": "One card at a time. Bulk ($31.99, 15 cards or more) is left out. [level, fee, highest insured value]",
+ "tiers": [["Value", 39.99, 500], ["Standard", 59.99, 1000], ["Priority", 79.99, 1500], ["Express", 199, 2500], ["Super Express", 349, 5000], ["Premier", 599, 10000]]
+}

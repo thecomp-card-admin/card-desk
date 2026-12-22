@@ -1,13 +1,28 @@
 # Card Desk handover
 
-v0.1.0 (12-21): P1 = Buy + Rip. Look not applied yet: `theme.css` is empty until the mockup is approved.
+v0.3.0 (12-22): Grade tab and Echo Grade page. Comps arrive by themselves every week.
 
-- `app/math.js` pure maths + clip clock · `app/feed.js` comps feed reader · `app/export.js` export schema v1 · `app/ui.js` phone · `app/echo.js` scoreboard · `app.js` storage, sync records, actions
-- Sync records (app `card-desk`): `set/main`, `set/feed`, `ses`, `pull`, `box`, `drop`, `buy`, `comp`
+- `app/math.js` pure maths + clip clock · `app/grade.js` grade-or-skip maths · `app/gradeview.js` pieces both Grade screens share · `app/feed.js` comps feed reader · `app/export.js` export schema v1 · `app/ui.js` phone · `app/echo.js` scoreboard + Grade page (`echo/#grade`) · `app.js` storage, sync records, feed pull, actions
+- Sync records (app `card-desk`): `set/main`, `set/feed`, `set/grade` (the card on show, so phone and Echo follow each other), `ses`, `pull`, `box`, `drop`, `buy`, `comp`
 - Clip clock: a pull stores the wall time and clip number; its video time is worked out from the clip's start and head start, so fixing a clip's head start fixes every pull in it
 - A comp is copied onto the pull with its date, so an aired number does not drift
-- `tools/build_feed.py` builds the feed from an export of the comps table. It drops anything without a dated median that matches the table
-- Export v1 is checked against `tests/fixture-pulls.json`; the laptop job is tested against the same file
-- Every deploy: bump `VERSION` in `sw.js`, keep `ASSETS` complete, run `npm test`
+- Every deploy: bump `VERSION` in `sw.js`, keep `ASSETS` complete, run `npm test` (and `npm run test:sync`, needs a local Postgres)
 
-Later phases: Grade, Ops, Stamp.
+## Comps feed
+Cards tab > `tools/build_feed.py` > `card-feed.json` in Drive > laptop job > DeskHub (`tools/slatefeed.py`) > Supabase, saved under DeskHub's own user as `feed/meta` + `feed/p0..` > the app, which only reads it (`pullFeed` in `app.js`).
+- It stays on the device in `auto`. It never becomes one of the account's own records. A hand-loaded file (Data tab) is the fallback; the newer of the two is used.
+- Needs the WEEKLY FEED GRANT line in `supabase/slate.sql`.
+- The builder drops anything without a dated median that matches the table. PSA 10 and 9 prices come only from dated grade notes ("median $X, n=N", or an explicit zero). A half-read table never replaces the last feed.
+- PSA fees: `tools/psa-fees.json`, dated, from psacard.com.
+
+## Grade
+| Stamp | Rule |
+|---|---|
+| SUBMIT | a PSA 10 and a PSA 9 both keep more than selling raw |
+| IF CLEAN | only a 10 does |
+| WAIT | held for PSA, or worth more than the fee, and no PSA 10 price yet |
+| SKIP | a 10 keeps less than raw, or the fee costs more than the card |
+
+Fee level: the cheapest one whose insured limit covers the PSA 10 price (or the raw price and the needed sale when no 10 has sold). Shipping to PSA is not counted. Raw prices older than 30 days are flagged. `tests/fixture-grade.json` is shared with the laptop export, which writes `grade.json`.
+
+Later phases: Ops. (Stamp was dropped 12-22: the edit scripts already draw name, price and running total.)

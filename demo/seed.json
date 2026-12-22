@@ -10,7 +10,43 @@
    "live": "s1"
   },
   "feed": {
-   "gen": "2026-12-14"
+   "gen": "2026-12-14",
+   "psa": {
+    "asof": "2026-12-22",
+    "source": "https://www.psacard.com/services/tradingcardgrading",
+    "tiers": [
+     [
+      "Value",
+      39.99,
+      500
+     ],
+     [
+      "Standard",
+      59.99,
+      1000
+     ],
+     [
+      "Priority",
+      79.99,
+      1500
+     ],
+     [
+      "Express",
+      199,
+      2500
+     ],
+     [
+      "Super Express",
+      349,
+      5000
+     ],
+     [
+      "Premier",
+      599,
+      10000
+     ]
+    ]
+   }
   },
   "sessions": [
    {
@@ -215,7 +251,21 @@
     "median": 18.5,
     "n": 4,
     "asof": "2026-12-14",
-    "source": "Demo comp, not a real sale"
+    "source": "Demo comp, not a real sale",
+    "graded": {
+     "10": {
+      "median": 55,
+      "n": 3,
+      "asof": "2026-12-14",
+      "source": "Demo comp, not a real sale"
+     },
+     "9": {
+      "median": 24,
+      "n": 2,
+      "asof": "2026-12-14",
+      "source": "Demo comp, not a real sale"
+     }
+    }
    },
    {
     "id": "demo-5",
@@ -226,6 +276,73 @@
     "n": 3,
     "asof": "2026-12-14",
     "source": "Demo comp, not a real sale"
+   },
+   {
+    "id": "demo-6",
+    "card": "Rookie quarterback, city skyline insert",
+    "ep": "demo",
+    "product": "Demo Hobby Box",
+    "median": 310,
+    "n": 9,
+    "asof": "2026-12-14",
+    "source": "Demo comp, not a real sale",
+    "graded": {
+     "10": {
+      "median": 780,
+      "n": 5,
+      "asof": "2026-12-14",
+      "source": "Demo comp, not a real sale"
+     },
+     "9": {
+      "median": 520,
+      "n": 6,
+      "asof": "2026-12-14",
+      "source": "Demo comp, not a real sale"
+     }
+    }
+   },
+   {
+    "id": "demo-7",
+    "card": "Rookie forward, paint splash insert",
+    "ep": "demo",
+    "product": "Demo Hobby Box",
+    "median": 185,
+    "n": 12,
+    "asof": "2026-12-14",
+    "source": "Demo comp, not a real sale",
+    "graded": {
+     "10": {
+      "median": 420,
+      "n": 4,
+      "asof": "2026-12-14",
+      "source": "Demo comp, not a real sale"
+     },
+     "9": {
+      "median": 205,
+      "n": 7,
+      "asof": "2026-12-14",
+      "source": "Demo comp, not a real sale"
+     }
+    }
+   },
+   {
+    "id": "demo-8",
+    "card": "Rookie center auto",
+    "ep": "demo",
+    "product": "Demo Hobby Box",
+    "median": 96,
+    "n": 14,
+    "asof": "2026-12-14",
+    "source": "Demo comp, not a real sale",
+    "hold": true,
+    "graded": {
+     "10": {
+      "median": null,
+      "n": 0,
+      "asof": "2026-12-14",
+      "source": "Demo comp, not a real sale"
+     }
+    }
    }
   ],
   "drops": [

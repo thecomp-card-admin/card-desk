@@ -125,7 +125,7 @@ grant execute on function public.push_slate(text, jsonb) to authenticated;
 
 -- ---------------------------------------------------------------------------------------------
 -- One-time grant for the DeskHub Pi user (run after creating the `deskhub` user in Auth > Users).
--- Replace the two emails, then run just these lines. Read-only: the Pi never writes.
+-- Replace the two emails, then run just these lines. Read-only: the Pi never writes your rows.
 --
 -- insert into public.slate_grants (owner, grantee, app)
 -- select o.id, g.id, a.app
@@ -140,4 +140,15 @@ grant execute on function public.push_slate(text, jsonb) to authenticated;
 -- insert into public.slate_grants (owner, grantee, app)
 -- select distinct g.owner, g.grantee, a.app
 -- from public.slate_grants g cross join (values ('card-desk'), ('guess-the-comp')) a(app)
+-- on conflict do nothing;
+
+-- ---------------------------------------------------------------------------------------------
+-- WEEKLY FEED GRANT (12-22): the DeskHub Pi user saves the weekly comps feed under its OWN user (app card-desk,
+-- store feed). This lets the person whose apps it reads also read that feed, in Card Desk only. It still cannot
+-- change anyone else's rows.
+--
+-- insert into public.slate_grants (owner, grantee, app)
+-- select distinct g.grantee, g.owner, 'card-desk'
+-- from public.slate_grants g where g.app = 'card-desk'
+--   and not exists (select 1 from public.slate_grants x where x.owner = g.grantee)
 -- on conflict do nothing;

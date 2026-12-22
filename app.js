@@ -4,26 +4,26 @@ import { createAccount } from './kit/account.js';
 import { createSync } from './kit/sync.js';
 import { SUPABASE } from './config.js';
 import { clipNow, clipTime, num, validComp } from './app/math.js';
-import { readFeed } from './app/feed.js';
+import { joinFeed, readFeed } from './app/feed.js';
 
-export const APP_VER = '0.1.0';
+export const APP_VER = '0.3.0';
 export function defaults() {
   return {
     // feePct: eBay's share of a sale. taxPct: your own sales tax (blank until you set it). marginPct: room you want on a show buy.
     set: { feePct: 13.25, ship: 1.36, taxPct: 0, marginPct: 20, cash: 0, live: '' },
-    feed: { gen: '' }, sessions: [], pulls: [], boxes: [], drops: [], buys: [], comps: []
+    feed: { gen: '' }, grade: { pick: '' }, auto: null, sessions: [], pulls: [], boxes: [], drops: [], buys: [], comps: []
   };
 }
 export const store = createStore({ app: 'card-desk', schema: 1, defaults: defaults(), migrate: {}, demoSeedUrl: new URL('./demo/seed.json', import.meta.url).href });
 
 const LISTS = { ses: 'sessions', pull: 'pulls', box: 'boxes', drop: 'drops', buy: 'buys', comp: 'comps' };
 export function toRecords(d) {
-  const out = [{ store: 'set', id: 'main', data: d.set }, { store: 'set', id: 'feed', data: d.feed }];
+  const out = [{ store: 'set', id: 'main', data: d.set }, { store: 'set', id: 'feed', data: d.feed }, { store: 'set', id: 'grade', data: d.grade || { pick: '' } }];
   Object.keys(LISTS).forEach(function (s) { (d[LISTS[s]] || []).forEach(function (r) { if (r && r.id) out.push({ store: s, id: String(r.id), data: r }); }); });
   return out;
 }
 export function applyRecord(d, s, id, v) {
-  if (s === 'set') { if (v && id === 'main') d.set = Object.assign(defaults().set, v); else if (v && id === 'feed') d.feed = v; return; }
+  if (s === 'set') { if (v && id === 'main') d.set = Object.assign(defaults().set, v); else if (v && id === 'feed') d.feed = v; else if (v && id === 'grade') d.grade = { pick: String(v.pick || '') }; return; }
   const k = LISTS[s]; if (!k) return;
   const i = d[k].findIndex(function (r) { return String(r.id) === id; });
   if (v == null) { if (i >= 0) d[k].splice(i, 1); }
@@ -80,11 +80,39 @@ export function setComp(pullId, comp) {
 export function loadFeed(text) {
   const f = readFeed(text); if (!f.ok) return f;
   store.update(function (d) {
-    d.comps = f.comps; d.feed = { gen: f.gen };
+    d.comps = f.comps; d.feed = Object.assign({ gen: f.gen }, f.psa ? { psa: f.psa } : {});
     if (f.hasDrops) d.drops = d.drops.filter(function (x) { return x.src !== 'feed'; }).concat(f.drops);
   });
   return f;
 }
+
+// ---- The automatic feed. DeskHub saves the weekly comps file under its own account and this account may read it.
+// It stays on this device (`auto`), never goes into this account's own records, and is only ever read.
+export function book(d) {
+  d = d || store.get();
+  const a = d.auto; if (a && a.gen && a.gen >= (d.feed.gen || '')) return a;
+  return { gen: d.feed.gen || '', comps: d.comps, drops: d.drops, psa: d.feed.psa || null, sha: '' };
+}
+const FEED_EVERY = 10 * 60000; let feedAt = 0, feedBusy = null; const feedFns = new Set();
+export function onFeed(fn) { feedFns.add(fn); }
+export function pullFeed(force) {
+  const me = acct.state();
+  if (store.demo || !me.signedIn || feedBusy || (!force && Date.now() - feedAt < FEED_EVERY)) return feedBusy || Promise.resolve(false);
+  const q = 'slate_records?select=id,data,u,user_id&app=eq.card-desk&store=eq.feed&deleted=is.false&user_id=neq.' + encodeURIComponent(me.userId);
+  feedBusy = (async function () {
+    const m = await acct.rest('GET', q + '&id=eq.meta'); feedAt = Date.now();
+    const top = (m || []).filter(function (r) { return r.data; }).sort(function (a, b) { return b.u - a.u; })[0], cur = store.get().auto;
+    if (!top || (cur && cur.sha === top.data.sha)) return false;
+    const f = joinFeed((await acct.rest('GET', q + '&order=id.asc&limit=100')).filter(function (r) { return r.user_id === top.user_id; }));
+    if (!f || !f.comps.length || (cur && cur.gen > f.gen)) return false;
+    store.update(function (d) { d.auto = { gen: f.gen, sha: f.sha, psa: f.psa, comps: f.comps, drops: f.drops }; });
+    feedFns.forEach(function (fn) { fn(f); }); return true;
+  })().catch(function () { return false; }).finally(function () { feedBusy = null; });
+  return feedBusy;
+}
+sync.on(function (s) { if (s.state === 'ok') pullFeed(); });
+// The card on the Grade tab is shared, so tapping one on the phone puts it on the Echo.
+export function pickGrade(id) { if ((store.get().grade || {}).pick !== id) store.update(function (d) { d.grade = { pick: id }; }); }
 
 // Demo seed: move its clock so the demo session is always "rolling" at the moment you open it.
 export const ready = store.ready.then(function () {
@@ -95,6 +123,8 @@ export const ready = store.ready.then(function () {
     x.sessions.forEach(function (s) { s.made += by; s.clips.forEach(function (c) { c.at += by; }); });
     x.pulls.forEach(function (p) { p.at += by; });
     x.drops.forEach(function (r, i) { r.date = new Date(Date.now() + (9 + 14 * i) * 864e5).toISOString().slice(0, 10); });
+    const wk = new Date(Date.now() - 8 * 864e5).toISOString().slice(0, 10);   // demo comps are always about a week old
+    x.comps.forEach(function (c) { c.asof = wk; Object.keys(c.graded || {}).forEach(function (k) { c.graded[k].asof = wk; }); }); if (x.feed.psa) x.feed.psa.asof = wk;
     delete x.anchor;
   });
 });

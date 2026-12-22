@@ -1,9 +1,9 @@
 {
   "name": "card-desk",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "scripts": {
-    "test": "node tests/unit.mjs && node tests/offline.js && node tests/look.js",
+    "test": "node tests/unit.mjs && python3 tests/feed_test.py && node tests/offline.js && node tests/look.js",
     "test:sync": "node tests/sync.js"
   },
   "devDependencies": {
@@ -17,11 +17,19 @@
       "?demo=1#rip",
       "?demo=1#buy",
       "?demo=1#pulls",
+      "?demo=1#grade",
+      "?demo=1#grade >> [data-grade=demo-7]",
+      "?demo=1#grade >> #gMore >> [data-grade=demo-2]",
       "?demo=1#data",
+      "#grade",
       "#rip"
     ],
     "echo": [
       "echo/?demo=1",
+      "echo/?demo=1#grade",
+      "echo/?demo=1#grade >> [data-g=next] >> [data-g=next]",
+      "echo/?demo=1#grade >> [data-g=prev]",
+      "echo/#grade",
       "echo/"
     ]
   }

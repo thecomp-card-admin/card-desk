@@ -1,4 +1,4 @@
-// Phone screens: Buy (Rip Math, Drops, Show Floor) · Rip · Pulls · Data.
+// Phone screens: Buy (Rip Math, Drops, Show Floor) · Rip · Pulls · Grade · Data.
 import * as A from '../app.js';
 import { allIn, boxSim, chase, clipNow, clipTime, floorCheck, num, pullTime, stamp, totals, validComp } from './math.js';
 import { findComps } from './feed.js';
@@ -6,14 +6,15 @@ import { pullsFile, validEpisode, NEED } from './export.js';
 import { fmt } from '../kit/fmt.js';
 import { mountBackup, demoBanner, toast } from '../kit/backup.js';
 import { registerSW, wireInstall, wireOnline } from '../kit/pwa.js';
-import { rippyHtml } from './rippy.js';
+import { rippyHtml, rippySay } from './rippy.js';
+import { barsHtml, basisText, emptyText, gradeModel, oldText, rippyLine, shortDate, stampHtml } from './gradeview.js';
 import { wireSwipe } from '../kit/swipe.js';
 import { mountAccount, mountSyncChip } from '../kit/account-ui.js';
 
 const store = A.store, $ = function (id) { return document.getElementById(id); };
 const view = $('view');
-const TABS = ['buy', 'rip', 'pulls', 'data'];
-let buyTab = 'math', paint = null, sheet = null;
+const TABS = ['buy', 'rip', 'pulls', 'grade', 'data'];
+let buyTab = 'math', paint = null, sheet = null, showSkips = false;
 
 export function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 const need = '<span class="need">' + NEED + '</span>';
@@ -24,11 +25,11 @@ function val(id) { const e = $(id); return e ? e.value.trim() : ''; }
 
 // Comp picker: search the loaded Board comps. There is no way to type a price.
 function compPicker(host, cur, onPick) {
-  const d = store.get();
+  const d = A.book();
   host.innerHTML = '<label class="small">Board comp<input type="search" data-q placeholder="Player or card #" autocomplete="off"></label><div class="pick" data-r hidden></div><p class="small" data-c></p>';
   const q = host.querySelector('[data-q]'), r = host.querySelector('[data-r]'), c = host.querySelector('[data-c]');
   q.style.width = '100%';
-  function show() { c.innerHTML = validComp(cur) ? '<b>' + esc(cur.card || 'Comp') + '</b> ' + price(cur) + '<br><span class="muted">' + basis(cur) + '</span> <button class="btn ghost" type="button" data-x>Clear</button>' : need + ' <span class="muted">' + (d.comps.length ? fmt.plural(d.comps.length, 'comp') + ' loaded' : 'Load the comps feed in Data') + '</span>'; }
+  function show() { c.innerHTML = validComp(cur) ? '<b>' + esc(cur.card || 'Comp') + '</b> ' + price(cur) + '<br><span class="muted">' + basis(cur) + '</span> <button class="btn ghost" type="button" data-x>Clear</button>' : need + ' <span class="muted">' + (d.comps.length ? fmt.plural(d.comps.length, 'comp') + ' loaded' : 'No comps yet. Sign in from Data') + '</span>'; }
   q.addEventListener('input', function () {
     const hits = findComps(d.comps, q.value, 6);
     r.hidden = !q.value.trim();
@@ -106,13 +107,13 @@ function vMath(el, id) {
 }
 
 function vDrops(el) {
-  const d = store.get(), today = fmt.day();
+  const d = A.book(), today = fmt.day();
   const up = d.drops.filter(function (x) { return x.date >= today; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.product < b.product ? -1 : 1; });
   el.innerHTML = '<section class="card"><h1>Coming out</h1>' + (up.length ? up.map(function (x) {
     const n = fmt.daysBetween(today, x.date);
     return '<div class="line" style="cursor:default"><span class="t">' + (n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n + ' days') + '</span><span>' + esc(x.product) + '<small>' + fmt.date(x.date + 'T12:00') + '</small></span><span class="v">' + esc({ rip: 'Rip', flip: 'Flip', watch: 'Watch', skip: 'Skip' }[x.call] || x.call) + '</span></div>'; }).join('')
-    : '<p class="muted">No release dates yet. Load the feed file in Data.</p>') +
-    (d.feed.gen ? '<p class="small muted">Feed from ' + fmt.date(d.feed.gen.slice(0, 10) + 'T12:00') + '. Dates move, so check before you buy.</p>' : '') + '</section>';
+    : '<p class="muted">No release dates yet. They come with the weekly feed.</p>') +
+    (d.gen ? '<p class="small muted">Feed from ' + fmt.date(d.gen.slice(0, 10) + 'T12:00') + '. Dates move, so check before you buy.</p>' : '') + '</section>';
 }
 
 function vFloor(el) {
@@ -242,10 +243,32 @@ function vPulls() {
   }); });
 }
 
+// ---------------------------------------------------------------- Grade
+function vGrade() {
+  const d = store.get(), b = A.book(d), m = gradeModel(b, d.set, (d.grade || {}).pick, false), x = m.c;
+  if (!x) { const e = emptyText(b, A.acct.state().signedIn); view.innerHTML = rippySay('idle', e.h, e.p); return; }
+  const more = m.all.length - m.look, open = showSkips || x.call === 'skip' || !m.look;
+  const row = function (r) {
+    return '<button class="grow-line" type="button" data-grade="' + esc(r.id) + '" aria-pressed="' + (r.id === x.id) + '">' + stampHtml(r) + '<span class="nm">' + esc(r.card) + '</span><span class="v">' + fmt.money(r.need) + '<small>raw ' + fmt.money(r.raw.median) + '</small></span></button>'; };
+  view.innerHTML = rippyLine(x) +
+    '<section class="card" id="gradeCard"><div class="row between gap"><div style="min-width:0"><h1 class="gname">' + esc(x.card) + '</h1>' + (x.product ? '<p class="small muted" style="margin:0">' + esc(x.product) + '</p>' : '') + '</div>' + stampHtml(x) + '</div>' +
+    '<h2 class="ksub">What you keep after fees</h2>' + barsHtml(x) +
+    '<p style="margin:.75rem 0 0">A PSA 10 has to sell for <b>' + fmt.money(x.need) + '</b> to beat selling it raw.' + (x.ten ? ' They sell for ' + fmt.money(x.ten.median) + '.' : '') + '</p>' + oldText(x) +
+    '<p class="small muted" style="margin:.5rem 0 0">' + basisText(x, b.psa) + '</p></section>' +
+    '<section class="glist"><h2><span>' + (m.look ? m.look + ' of ' + m.all.length + ' cards ' + (m.look === 1 ? 'is' : 'are') + ' worth a look' : 'None of ' + m.all.length + ' cards is worth grading') + '</span><small>PSA 10 needs</small></h2>' +
+    m.all.filter(function (r) { return open || r.call !== 'skip'; }).map(row).join('') +
+    (more && !open ? '<button class="gmore" type="button" id="gMore">See ' + more + ' more, all SKIP</button>' : '') + '</section>' +
+    '<p class="small on-bg">Comps from ' + fmt.date(b.gen.slice(0, 10) + 'T12:00') + '. A card with no dated comp is not listed.</p>';
+  view.querySelectorAll('[data-grade]').forEach(function (n) { n.addEventListener('click', function () { A.pickGrade(n.dataset.grade); vGrade(); window.scrollTo(0, 0); }); });
+  if ($('gMore')) $('gMore').addEventListener('click', function () { showSkips = true; vGrade(); });
+}
+
 // ---------------------------------------------------------------- Data
 function vData() {
-  const d = store.get();
-  view.innerHTML = '<section class="card"><h1>Comps feed</h1><p>' + (d.comps.length ? '<b>' + fmt.plural(d.comps.length, 'comp') + '</b> loaded, built ' + fmt.date(d.feed.gen.slice(0, 10) + 'T12:00') + '.' : 'No comps loaded. Every price will read ' + NEED + ' until you load the feed file.') + '</p><label class="btn">Load feed file<input type="file" id="feed" accept="application/json,.json" hidden></label><p class="small muted">Prices only come in this way. Load it on one device and it syncs to the rest.</p></section>' +
+  const d = store.get(), b = A.book(d), auto = !!(d.auto && b === d.auto);
+  view.innerHTML = '<section class="card"><h1>Comps feed</h1><p>' + (b.comps.length ? '<b>' + fmt.plural(b.comps.length, 'comp') + '</b> from ' + fmt.date(b.gen.slice(0, 10) + 'T12:00') + '. ' + (auto ? 'It updates by itself every week.' : 'Loaded by hand.') : 'No comps yet. Every price will read ' + NEED + '. Sign in below and the weekly feed loads by itself.') + '</p>' +
+    (b.psa ? '<p class="small muted">PSA fees checked ' + shortDate(b.psa.asof) + '.</p>' : '') +
+    '<details><summary class="small" style="min-height:44px;display:flex;align-items:center">Load a feed file by hand</summary><label class="btn ghost">Choose file<input type="file" id="feed" accept="application/json,.json" hidden></label></details><p class="small muted">Prices only come in this way. There is nowhere to type one.</p></section>' +
     '<section class="card"><h2>Your numbers</h2><form id="sf"><div class="fields"><label>Selling fees %<input id="sF" inputmode="decimal" value="' + esc(d.set.feePct) + '"></label><label>Shipping a card $<input id="sS" inputmode="decimal" value="' + esc(d.set.ship) + '"></label><label>Your sales tax %<input id="sT" inputmode="decimal" value="' + esc(d.set.taxPct || '') + '"></label><label>Room to resell %<input id="sM" inputmode="decimal" value="' + esc(d.set.marginPct) + '"></label></div><button class="btn" style="margin-top:.75rem">Save</button></form></section>' +
     '<section class="card"><h2>Light or dark</h2><div id="look"></div><p class="small muted" style="margin:.5rem 0 0">Auto follows this device. On the Echo it also goes dark from 9 PM to 6 AM.</p></section><section class="card"><h2>Account and sync</h2><div id="account"></div></section><section class="card"><h2>Backup</h2><div id="backup"></div></section>' +
     '<section class="card"><p class="small"><a href="echo/">Open the Echo scoreboard</a> · <a href="?demo=1">Demo data</a> · <a href="./">Real data</a></p></section>';
@@ -263,19 +286,21 @@ function route() {
   let t = location.hash.replace('#', ''); if (TABS.indexOf(t) < 0) t = A.live() ? 'rip' : 'buy';
   document.querySelectorAll('nav.tabs a').forEach(function (a) { if (a.getAttribute('href') === '#' + t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   paint = null;
-  ({ buy: vBuy, rip: vRip, pulls: vPulls, data: vData })[t]();
+  ({ buy: vBuy, rip: vRip, pulls: vPulls, grade: vGrade, data: vData })[t]();
 }
 window.addEventListener('hashchange', function () { route(); window.scrollTo(0, 0); });
 setInterval(function () { if (paint) paint(); }, 500);
 
 demoBanner(store); wireInstall($('install')); wireOnline($('net')); registerSW('sw.js');
 wireSwipe({ ignore: '.sheet, .tiers' });
+function redraw() { const f = document.activeElement; if (sheet || (f && /INPUT|SELECT|TEXTAREA/.test(f.tagName))) return; route(); }
 A.ready.then(function () {
   route(); mountSyncChip($('syncChip'), A.acct, A.sync, { store: store, hasData: A.hasUserData, demo: store.demo });
   let last = 0;
   A.sync.on(function (s) {   // redraw after records arrive, but never over a form being typed in or an open sheet
     if (s.state !== 'ok' || !s.changed || s.lastSyncAt === last) return; last = s.lastSyncAt;
-    const f = document.activeElement; if (sheet || (f && /INPUT|SELECT|TEXTAREA/.test(f.tagName))) return; route();
+    redraw();
   });
+  A.onFeed(redraw);
   A.sync.start();
 });

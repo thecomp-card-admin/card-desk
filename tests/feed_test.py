@@ -1,0 +1,50 @@
+"""tools/build_feed.py on made-up Board rows. Run: python3 tests/feed_test.py"""
+import datetime, json, os, subprocess, sys, tempfile
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
+import build_feed as B
+T = datetime.date(2026, 12, 22); bad = 0
+
+
+def check(name, ok, d=''):
+    global bad
+    print(('PASS ' if ok else 'FAIL ') + name + (' (%s)' % (d,) if d and not ok else '')); bad += not ok
+
+
+SWEEP = ('GRADE SWEEP 19 Dec (test): RAW 30d Nov 19-Dec 19 median $460, n=10 ($403-$500). PSA 10 90d: $811, $831, $999, $1,299.99, median $915, n=4 (CGC 10 $795 excluded); '
+         'PSA 9 median $524.50, n=4 unchanged. PSA 10 at $915 nets ~$729.|GRADE SWEEP 12 Dec (test): PSA 10 n=3 median $900 ($811); PSA 9 n=3 median $500 ($500).')
+g = B.graded(SWEEP, T)
+check('sweep: newest PSA 10, PSA 9 and raw', g[10]['median'] == 915 and g[10]['n'] == 4 and g[10]['asof'] == '2026-12-19' and g[9]['median'] == 524.5 and g['raw'] == {'median': 460.0, 'n': 10, 'asof': '2026-12-19', 'source': 'eBay sold, 30-day median'}, g)
+g = B.graded('GRADE SWEEP 12 Dec (test): PSA 10 n=3 median $900 ($811); PSA 9 n=3 median $1,500 ($500)', T)
+check('sweep: "n=3 median $900" order', g[10] == {'median': 900.0, 'n': 3, 'asof': '2026-12-12', 'source': 'eBay sold, 90 days'} and g[9]['median'] == 1500, g)
+g = B.graded('GRADE CALL 6 Dec (test; 90d): PSA 10 n=0, PSA 9 n=0 for the card; exact searches empty. Not the same card: PSA 10 $222.50 (24 bids, 3 Dec)', T)
+check('none sold is a dated zero, and other cards\' sales are ignored', g[10]['n'] == 0 and g[10]['median'] is None and g[10]['asof'] == '2026-12-06' and g[9]['n'] == 0, g)
+g = B.graded('Comp 7 Dec (test, 30d Nov 7-Dec 7). PSA: exact-card PSA 10/9 sold n=0; do NOT grade', T)
+check('"PSA 10/9 sold n=0"', g[10]['n'] == 0 and g[9]['asof'] == '2026-12-07', g)
+check('a plain mention of PSA is not a price', B.graded('Re-pull 4 Dec: 0 sales. PSA 9 excluded. PSA 10 $13.50.|Median $9, n=4 (3 Dec)', T) == {})
+check('a grade note with no date is not used', B.graded('GRADE CALL (test): PSA 10 median $50, n=3', T) == {})
+nm = 'Test Player Boom! #26 (Team, 2025 Set; number/parallel not visible on footage)'
+check('VP confirmed this number', B.confirmed(nm, 'x|VP DECISION 10 Dec (row 1): Boom! #26 CONFIRMED, GRADE'))
+check('a different number is not confirmed', not B.confirmed(nm, 'VP DECISION 10 Dec: Boom! #2 CONFIRMED') and not B.confirmed(nm, 'Base #26 CONFIRMED'))
+H = ['Ep', 'Card', 'Disposition', 'Status', 'Comp median', 'Comps (n)']
+row = lambda ep, name, med, n, notes, st='Inventoried': [ep, name, '', st, med, n, None, None, None, None, notes, None, None, None, None]
+rows = {'1': H, '2': row(1, nm, 460, 15, 'Re-pull 11 Dec (30d Nov 11-Dec 10): median $460, n=15|VP DECISION 10 Dec: Boom! #26 CONFIRMED|' + SWEEP), '3': row(1, 'Hold Guy auto #1', 238.88, 53, 'Re-pull 23 Nov: median $238.88, n=53|PSA BATCH HOLD (VP 27 Nov)'),
+        '4': row(1, 'Sold Guy #2', 5, 4, 'Comp 7 Dec: median $5, n=4', 'Sold'), '5': row(1, 'Unsure Guy #3 (not visible)', 5, 4, 'Comp 7 Dec: median $5, n=4')}
+out, _ = B.build(rows, T); by = {c['id']: c for c in out}
+k = by.get('1-test-player-boom-26-team-2025-set-number-parallel-not-visible-on-foo') or next((c for c in out if 'Boom' in c['card']), {})
+check('confirmed card is in, label has no footage remark', k.get('card') == 'Test Player Boom! #26 (Team, 2025 Set)' or k.get('card') == 'Test Player Boom! #26', k)
+check('its id is the roster id', k.get('id') in {r['id'] for r in B.roster(rows)}, k.get('id'))
+check('newer raw rides along', k.get('raw2', {}).get('n') == 10 and k.get('n') == 15, k)
+check('hold and sold are passed on, unsure is left out', any(c.get('hold') for c in out) and [c.get('status') for c in out if 'Sold' in c['card']] == ['sold'] and not any('Unsure' in c['card'] for c in out), out)
+with tempfile.TemporaryDirectory() as t:
+    w = lambda n, o: (json.dump(o, open(os.path.join(t, n), 'w')), os.path.join(t, n))[1]
+    run = lambda *a: subprocess.run([sys.executable, B.__file__, *a, '--today', '2026-12-22'], capture_output=True, text=True)
+    cards = w('c.txt', [{'type': 'text', 'text': '<note/>'}, {'type': 'text', 'text': json.dumps({'verdict': 'allow', 'value': {'rows': rows}})}]); o = os.path.join(t, 'o.json')
+    rel = w('r.json', {'releases': [{'product': 'Box A', 'release_date': '2026-12-30', 'preorder_date': '2026-12-23', 'decision': 'RIP+FLIP'}, {'product': 'Old', 'release_date': '2026-12-01', 'decision': 'SKIP'}]})
+    r = run(cards, o, '--drops', rel, '--psa', os.path.join(os.path.dirname(B.__file__), 'psa-fees.json')); f = json.load(open(o)) if r.returncode == 0 else {}
+    check('a saved tool result is read as it is; drops come from the release board', len(f.get('comps', [])) == 3 and [(d['product'], d['date'], d['call']) for d in f['drops']] == [('Pre-order: Box A', '2026-12-23', 'rip'), ('Box A', '2026-12-30', 'rip')] and f['psa']['asof'], r.stderr or f.get('drops'))
+    o2 = os.path.join(t, 'o2.json'); r = run(cards, o2, '--prev', o); f2 = json.load(open(o2))
+    check('--prev keeps drops and fees', f2['drops'] == f['drops'] and f2['psa'] == f['psa'])
+    short = w('s.json', {'rows': {'1': H, '2': rows['2']}}); r = run(short, o2, '--prev', o)
+    check('a half-read Board never replaces the feed', r.returncode != 0 and 'Stopped' in r.stderr and json.load(open(o2)) == f2, r.stderr)
+    check('something that is not the Cards tab is refused', run(w('x.json', {'rows': {'1': ['Date']}}), o2).returncode != 0)
+print('all feed checks passed' if not bad else '%d failed' % bad); sys.exit(1 if bad else 0)

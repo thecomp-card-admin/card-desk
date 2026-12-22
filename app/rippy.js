@@ -20,14 +20,19 @@ const FACE = {
   paid: '<path d="M33 58 Q40 47 47 58 M59 58 Q66 47 73 58" fill="none" stroke="#21242e" stroke-width="5" stroke-linecap="round"/><path d="M36 70 Q53 94 70 70 Z" fill="#fff" stroke="#21242e" stroke-width="4" stroke-linejoin="round"/>'
 };
 FACE.go = FACE.big;
+// Grade tab: submit cheers, clean raises a brow, wait holds its breath, skip is not impressed.
+FACE.submit = FACE.paid;
+FACE.clean = '<ellipse cx="40" cy="56" rx="6" ry="8" fill="#21242e"/><ellipse cx="66" cy="60" rx="6" ry="8" fill="#21242e"/><circle cx="42" cy="53" r="2.2" fill="#fff"/><circle cx="68" cy="57" r="2.2" fill="#fff"/><path d="M31 42 L47 38" stroke="#21242e" stroke-width="4" stroke-linecap="round"/><path d="M44 80 Q54 86 62 77" fill="none" stroke="#21242e" stroke-width="4" stroke-linecap="round"/>';
+FACE.wait = '<ellipse cx="40" cy="58" rx="5" ry="7" fill="#21242e"/><ellipse cx="66" cy="58" rx="5" ry="7" fill="#21242e"/><circle cx="53" cy="80" r="5" fill="#21242e"/>';
+FACE.skip = '<path d="M33 56 H47 M59 56 H73" stroke="#21242e" stroke-width="6" stroke-linecap="round"/><path d="M43 82 Q53 74 63 82" fill="none" stroke="#21242e" stroke-width="4" stroke-linecap="round"/>';
 const TORN = 'M14 26 L22 16 L30 26 L38 14 L46 26 L54 12 L62 26 L70 15 L78 26 L88 18 L92 28 V110 H12 V28 Z', SHUT = 'M12 16 H92 V110 H12 Z';
 export function rippySvg(m) {
-  const up = m === 'big' || m === 'paid';
+  const up = m === 'big' || m === 'paid' || m === 'submit';
   return '<svg viewBox="-6 0 116 124" aria-hidden="true"><path d="' + (m === 'idle' ? SHUT : TORN) + '" fill="#f68d1f" stroke="#21242e" stroke-width="4" stroke-linejoin="round"/>' +
     (m === 'idle' ? '<path d="M12 16 H92 V28 H12 Z" fill="#e48600" stroke="#21242e" stroke-width="4"/>' : '') +
     '<path d="M12 98 H92 V110 H12 Z" fill="#e48600" stroke="#21242e" stroke-width="4"/><path d="M20 34 L36 34 L22 92 L20 92 Z" fill="#ffc071"/>' + FACE[m] +
     (up ? '<path d="M92 60 L103 40 M12 60 L1 40" class="limb"/>' : '<path d="M92 66 L101 78 M12 66 L3 78" class="limb"/>') +
-    '<path d="M34 119 H46 M60 119 H72" class="limb"/>' + (m === 'paid' ? '<path d="M4 14 h7 v7 h-7z M100 8 h7 v7 h-7z M50 0 h6 v6 h-6z" fill="#ecab37" stroke="#21242e" stroke-width="2"/>' : '') + '</svg>';
+    '<path d="M34 119 H46 M60 119 H72" class="limb"/>' + (m === 'paid' || m === 'submit' ? '<path d="M4 14 h7 v7 h-7z M100 8 h7 v7 h-7z M50 0 h6 v6 h-6z" fill="#ecab37" stroke="#21242e" stroke-width="2"/>' : '') + '</svg>';
 }
 let was = '';
 export function rippyHtml(ses, pulls, t) {
@@ -35,3 +40,5 @@ export function rippyHtml(ses, pulls, t) {
   was = key;
   return '<div class="rippy' + (hop ? ' hop' : '') + '" data-m="' + x.m + '">' + rippySvg(x.m) + '<div class="say"><b>' + x.h + '</b><span>' + x.p + '</span></div></div>';
 }
+// A fixed line, for screens that are not about a rip. h and p are app text, never card names.
+export function rippySay(m, h, p) { return '<div class="rippy" data-m="' + m + '">' + rippySvg(m) + '<div class="say"><b>' + h + '</b><span>' + p + '</span></div></div>'; }

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 async function load(f) { return import('data:text/javascript;base64,' + Buffer.from(fs.readFileSync(new URL('../app/' + f, import.meta.url), 'utf8').replace(/from '\.\/math\.js'/g, "from '" + mathUrl + "'")).toString('base64')); }
 let mathUrl = ''; mathUrl = 'data:text/javascript;base64,' + fs.readFileSync(new URL('../app/math.js', import.meta.url)).toString('base64');
-const M = await import(mathUrl), F = await load('feed.js'), X = await load('export.js');
+const M = await import(mathUrl), F = await load('feed.js'), X = await load('export.js'), G = await load('grade.js');
 let n = 0; function t(name, fn) { fn(); n++; console.log('PASS ' + name); }
 const comp = { id: 'a', card: 'A', median: 42, n: 6, asof: '2026-12-14', source: 'eBay sold, 30-day median' };
 
@@ -47,5 +47,38 @@ t('feed: wrong kind refused, bad comps dropped, duplicates dropped', () => {
   assert.ok(!F.readFeed('nope').ok); assert.ok(!F.readFeed('{"kind":"x"}').ok);
   const f = F.readFeed(JSON.stringify({ v: 1, kind: 'card-feed', gen: 'g', comps: [comp, comp, { ...comp, id: 'z', source: '' }] })); assert.equal(f.comps.length, 1); assert.equal(f.bad, 2);
   assert.equal(F.findComps(f.comps, 'a').length, 1); assert.equal(F.findComps(f.comps, '').length, 0);
+});
+const GF = JSON.parse(fs.readFileSync(new URL('./fixture-grade.json', import.meta.url), 'utf8')), GP = new URL('./fixture-grade.json', import.meta.url);
+const list = G.gradeList(GF.comps, GF.psa, GF.set, GF.today), by = Object.fromEntries(list.map(function (x) { return [x.id, x]; }));
+t('grade: the sale a PSA 10 needs matches the hand-worked numbers', () => {
+  assert.equal(by.clean.need, 529.15); assert.equal(by.hold1.need, 284.98); assert.equal(by.hold2.need, 64.04); assert.equal(by.fee.need, 70.28);
+  assert.equal(by.clean.keepRaw, 394.05); assert.equal(by.clean.keep10, 728.77); assert.equal(by.clean.keep9, 390.01);
+});
+t('grade: one of each call, and why', () => {
+  assert.deepEqual(['submit', 'clean', 'hold1', 'hold2', 'unchecked', 'fee', 'ten-low'].map(function (k) { return by[k].call + '/' + by[k].why; }), ['submit/submit', 'clean/clean', 'wait/none-sold', 'wait/none-sold', 'wait/not-checked', 'skip/fee', 'skip/ten']);
+  assert.ok(!by.gone, 'a card already at PSA is not asked about'); assert.ok(!by['over-table'], 'no level covers it, so no guess');
+  assert.deepEqual(G.counts(list), { submit: 1, clean: 1, wait: 4, skip: 2 }); assert.equal(list[0].id, 'submit');
+});
+t('grade: the PSA level covers the value in a 10, or the sale it would need', () => { assert.equal(by.clean.level, 'Standard'); assert.equal(by.hold1.level, 'Value'); assert.equal(by.bump.level, 'Standard'); });
+t('grade: a newer raw pull wins, and a price older than 30 days is flagged', () => { assert.equal(by.clean.raw.n, 10); assert.equal(by.clean.raw.asof, '2026-12-19'); assert.ok(by.hold2.old && !by.hold1.old); });
+t('grade: no PSA fee table = no answer', () => { assert.equal(G.gradeCard(GF.comps[0], null, GF.set, GF.today), null); });
+t('grade: what Rippy says', () => {
+  assert.deepEqual(G.say(by.clean), { h: 'Only a 10 pays', p: 'A 10 makes you $335 more. A\u00a09 loses $4.' });
+  assert.equal(G.say(by.fee).p, 'PSA wants $39.99 for a $19.99 card.'); assert.equal(G.say(by.submit).h, 'Send it in');
+});
+t('grade: results match the fixture the laptop export is tested against', () => {
+  const out = list.map(function (x) { return [x.id, x.call, x.why, x.level, x.fee, x.raw.median, x.raw.n, x.raw.asof, x.keepRaw, x.keep10, x.keep9, x.need, x.old]; });
+  if (process.env.WRITE_FIXTURE) fs.writeFileSync(GP, JSON.stringify(Object.assign(GF, { expect: out }), null, 1) + '\n');
+  assert.deepEqual(out, JSON.parse(fs.readFileSync(GP, 'utf8')).expect);
+});
+t('feed: graded facts need proof, bad ones are dropped', () => {
+  const f = F.readFeed(JSON.stringify({ v: 1, kind: 'card-feed', gen: 'g', psa: GF.psa, comps: [{ ...comp, hold: 'yes', status: 'x', raw2: { median: 5 }, graded: { 10: { median: 90, n: 2, asof: '2026-12-01', source: 'eBay' }, 9: { median: 50, n: 0, asof: '2026-12-01' }, 8: {} } }] })).comps[0];
+  assert.deepEqual(Object.keys(f).sort(), ['asof', 'card', 'ep', 'graded', 'id', 'median', 'n', 'product', 'source']); assert.equal(f.graded[10].median, 90); assert.equal(f.graded[9].median, null);
+  assert.equal(F.readPsa({ ...GF.psa, source: 'https://example.com' }), null); assert.ok(F.readPsa(GF.psa));
+});
+t('feed from DeskHub: whole set or nothing', () => {
+  const rows = [{ id: 'meta', data: { gen: '2026-12-22', sha: 's1', parts: 2, comps: 2, psa: GF.psa } }, { id: 'p0', data: { sha: 's1', comps: [comp] } }, { id: 'p1', data: { sha: 's1', comps: [{ ...comp, id: 'b' }], drops: [{ product: 'Box', date: '2027-01-02', call: 'rip' }] } }];
+  const f = F.joinFeed(rows); assert.equal(f.comps.length, 2); assert.equal(f.drops.length, 1); assert.equal(f.sha, 's1');
+  assert.equal(F.joinFeed(rows.slice(0, 2)), null); rows[2].data.sha = 'old'; assert.equal(F.joinFeed(rows), null); assert.equal(F.joinFeed([]), null);
 });
 console.log(n + ' unit checks passed');

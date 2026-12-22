@@ -1,0 +1,335 @@
+{
+ "note": "Made-up cards. app/grade.js and the laptop export must both give `expect`.",
+ "today": "2026-12-22",
+ "set": {
+  "feePct": 13.25,
+  "ship": 1.36
+ },
+ "psa": {
+  "asof": "2026-12-22",
+  "source": "https://www.psacard.com/services/tradingcardgrading",
+  "tiers": [
+   [
+    "Value",
+    39.99,
+    500
+   ],
+   [
+    "Standard",
+    59.99,
+    1000
+   ],
+   [
+    "Priority",
+    79.99,
+    1500
+   ],
+   [
+    "Express",
+    199,
+    2500
+   ],
+   [
+    "Super Express",
+    349,
+    5000
+   ],
+   [
+    "Premier",
+    599,
+    10000
+   ]
+  ]
+ },
+ "comps": [
+  {
+   "id": "clean",
+   "card": "Card clean",
+   "ep": "t",
+   "product": "Test set",
+   "median": 460,
+   "n": 15,
+   "asof": "2026-12-11",
+   "source": "eBay sold",
+   "raw2": {
+    "median": 460,
+    "n": 10,
+    "asof": "2026-12-19",
+    "source": "eBay sold"
+   },
+   "graded": {
+    "9": {
+     "median": 524.5,
+     "n": 4,
+     "asof": "2026-12-19",
+     "source": "eBay sold"
+    },
+    "10": {
+     "median": 915,
+     "n": 4,
+     "asof": "2026-12-19",
+     "source": "eBay sold"
+    }
+   }
+  },
+  {
+   "id": "hold1",
+   "card": "Card hold1",
+   "ep": "t",
+   "product": "Test set",
+   "median": 238.88,
+   "n": 53,
+   "asof": "2026-11-23",
+   "source": "eBay sold",
+   "hold": true,
+   "graded": {
+    "9": {
+     "median": null,
+     "n": 0,
+     "asof": "2026-12-06",
+     "source": "eBay sold"
+    },
+    "10": {
+     "median": null,
+     "n": 0,
+     "asof": "2026-12-06",
+     "source": "eBay sold"
+    }
+   }
+  },
+  {
+   "id": "hold2",
+   "card": "Card hold2",
+   "ep": "t",
+   "product": "Test set",
+   "median": 13.75,
+   "n": 24,
+   "asof": "2026-11-20",
+   "source": "eBay sold",
+   "hold": true,
+   "graded": {
+    "10": {
+     "median": null,
+     "n": 0,
+     "asof": "2026-12-06",
+     "source": "eBay sold"
+    }
+   }
+  },
+  {
+   "id": "fee",
+   "card": "Card fee",
+   "ep": "t",
+   "product": "Test set",
+   "median": 19.99,
+   "n": 7,
+   "asof": "2026-12-02",
+   "source": "eBay sold"
+  },
+  {
+   "id": "submit",
+   "card": "Card submit",
+   "ep": "t",
+   "product": "Test set",
+   "median": 310,
+   "n": 9,
+   "asof": "2026-12-14",
+   "source": "eBay sold",
+   "graded": {
+    "9": {
+     "median": 520,
+     "n": 6,
+     "asof": "2026-12-19",
+     "source": "eBay sold"
+    },
+    "10": {
+     "median": 780,
+     "n": 5,
+     "asof": "2026-12-19",
+     "source": "eBay sold"
+    }
+   }
+  },
+  {
+   "id": "ten-low",
+   "card": "Card ten-low",
+   "ep": "t",
+   "product": "Test set",
+   "median": 18.5,
+   "n": 4,
+   "asof": "2026-12-14",
+   "source": "eBay sold",
+   "graded": {
+    "10": {
+     "median": 55,
+     "n": 3,
+     "asof": "2026-12-19",
+     "source": "eBay sold"
+    }
+   }
+  },
+  {
+   "id": "unchecked",
+   "card": "Card unchecked",
+   "ep": "t",
+   "product": "Test set",
+   "median": 96,
+   "n": 3,
+   "asof": "2026-12-14",
+   "source": "eBay sold"
+  },
+  {
+   "id": "bump",
+   "card": "Card bump",
+   "ep": "t",
+   "product": "Test set",
+   "median": 470,
+   "n": 3,
+   "asof": "2026-12-14",
+   "source": "eBay sold"
+  },
+  {
+   "id": "gone",
+   "card": "Card gone",
+   "ep": "t",
+   "product": "Test set",
+   "median": 500,
+   "n": 3,
+   "asof": "2026-12-14",
+   "source": "eBay sold",
+   "status": "grading"
+  },
+  {
+   "id": "over-table",
+   "card": "Card over-table",
+   "ep": "t",
+   "product": "Test set",
+   "median": 30000,
+   "n": 3,
+   "asof": "2026-12-14",
+   "source": "eBay sold"
+  }
+ ],
+ "expect": [
+  [
+   "submit",
+   "submit",
+   "submit",
+   "Standard",
+   59.99,
+   310,
+   9,
+   "2026-12-14",
+   263.92,
+   611.66,
+   386.11,
+   379.15,
+   false
+  ],
+  [
+   "clean",
+   "clean",
+   "clean",
+   "Standard",
+   59.99,
+   460,
+   10,
+   "2026-12-19",
+   394.05,
+   728.77,
+   390.01,
+   529.15,
+   false
+  ],
+  [
+   "bump",
+   "wait",
+   "not-checked",
+   "Standard",
+   59.99,
+   470,
+   3,
+   "2026-12-14",
+   402.73,
+   null,
+   null,
+   539.15,
+   false
+  ],
+  [
+   "hold1",
+   "wait",
+   "none-sold",
+   "Value",
+   39.99,
+   238.88,
+   53,
+   "2026-11-23",
+   202.23,
+   null,
+   null,
+   284.98,
+   false
+  ],
+  [
+   "unchecked",
+   "wait",
+   "not-checked",
+   "Value",
+   39.99,
+   96,
+   3,
+   "2026-12-14",
+   78.28,
+   null,
+   null,
+   142.1,
+   false
+  ],
+  [
+   "hold2",
+   "wait",
+   "none-sold",
+   "Value",
+   39.99,
+   13.75,
+   24,
+   "2026-11-20",
+   10.57,
+   null,
+   null,
+   64.04,
+   true
+  ],
+  [
+   "fee",
+   "skip",
+   "fee",
+   "Value",
+   39.99,
+   19.99,
+   7,
+   "2026-12-02",
+   15.98,
+   null,
+   null,
+   70.28,
+   false
+  ],
+  [
+   "ten-low",
+   "skip",
+   "ten",
+   "Value",
+   39.99,
+   18.5,
+   4,
+   "2026-12-14",
+   14.69,
+   2.72,
+   null,
+   68.79,
+   false
+  ]
+ ]
+}

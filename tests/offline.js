@@ -92,6 +92,12 @@ function check(name, ok, detail) {
   const r0 = await de.textContent('.sb-side'); await de.click('[data-t=hit]');
   check('echo: tap logs a pull with the clip time', /14:3\d$/.test((await de.textContent('.sb-side .line .t')).trim()) && (await de.textContent('.sb-side')) !== r0, await de.textContent('.sb-side .line .t'));
   await de.click('[data-a=undo]'); check('echo: undo removes it', (await de.textContent('.sb-side')) === r0);
+  await de.evaluate(function () { location.hash = '#grade'; }); await de.reload(); await de.waitForSelector('.gr-foot');
+  const g1 = await de.evaluate(function () { const f = document.querySelector('.gr-foot').getBoundingClientRect(); return { bottom: f.bottom, small: [].some.call(document.querySelectorAll('.gr-foot .btn'), function (b) { return b.getBoundingClientRect().height < 88 || b.scrollWidth > b.clientWidth + 1; }), clip: [].some.call(document.querySelectorAll('.gr-main, .gr-keep'), function (x) { return x.scrollHeight > x.clientHeight + 1; }), t: document.body.innerText }; });
+  check('echo grade: fits, big taps, first card is the one to submit', g1.bottom <= 800 && !g1.small && !g1.clip && /SUBMIT/.test(g1.t) && /\$379\.15/.test(g1.t) && /Card 1 of 8/.test(g1.t), JSON.stringify(g1));
+  await de.click('[data-g=next]'); check('echo grade: Next card', /IF CLEAN/.test(await de.innerText('.gr-main'))); await de.click('[data-g=prev]'); await de.click('[data-g=prev]'); check('echo grade: Previous wraps to the last card', /Card 8 of 8/.test(await de.innerText('.gr-top')));
+  await de.click('[data-g=only]'); check('echo grade: only cards worth a look', /of 4/.test(await de.innerText('.gr-top')) && /Show all 8/.test(await de.innerText('.gr-foot')));
+  await de.click('[data-g=board]'); check('echo grade: back to the scoreboard', !!(await de.$('.sb-foot')));
   await de.close();
 
   await echo.close(); await page.bringToFront();
@@ -117,6 +123,9 @@ function check(name, ok, detail) {
   check('show floor: no verdict without a comp', /No verdict/.test(await page.innerText('#fOut')));
   await page.fill('#fComp [data-q]', 'test player'); await page.click('#fComp [data-id=a]'); await page.click('#ff button[type=submit]');
   check('show floor: $25 on a $42 comp is a good price', /Good price/.test(await page.innerText('#fOut')) && /\$28\.06/.test(await page.innerText('#fOut')), (await page.innerText('#fOut')).replace(/\n/g, ' '));
+  await page.goto(url + '#grade'); await page.waitForTimeout(100);
+  check('grade: a feed with no PSA fees gives no answer', /No PSA fees yet/.test(await page.innerText('#view')));
+  await page.goto(url + '#buy'); await page.waitForSelector('[data-seg=drops]');
   await page.click('[data-seg=drops]'); check('drops list the feed dates', /Future Box/.test(await page.innerText('#sub')));
 
   await page.goto(url + '#rip'); await page.waitForSelector('#rf');
@@ -138,13 +147,20 @@ function check(name, ok, detail) {
   check('clip head start shifts every pull in that clip', /00:3[12]/.test(await page.innerText('#view')));
   for (const w of [[390, 844], [375, 667]]) {
     await page.setViewportSize({ width: w[0], height: w[1] });
-    for (const t of ['buy', 'rip', 'pulls', 'data']) {
+    for (const t of ['buy', 'rip', 'pulls', 'grade', 'data']) {
       await page.goto(url + '?demo=1#' + t); await page.reload(); await page.waitForSelector('#view .card');
       const o = await page.evaluate(function () { return { over: document.documentElement.scrollWidth - innerWidth, tiny: [].filter.call(document.querySelectorAll('button, .btn, .tabs a, summary'), function (b) { const r = b.getBoundingClientRect(); return r.width && r.height < 40; }).length }; });
       check(t + ' fits ' + w.join('x'), o.over <= 0 && !o.tiny, JSON.stringify(o));
       if (process.env.SHOTS && w[0] === 390) await page.screenshot({ path: process.env.SHOTS + '/cd-' + t + '.png' });
     }
   }
+
+  // Grade on the phone.
+  await page.setViewportSize({ width: 390, height: 844 }); await page.goto(url + '?demo=1#grade'); await page.reload(); await page.waitForSelector('#gradeCard');
+  check('grade: opens on the best card, skips folded away', /Send it in/.test(await page.innerText('.rippy')) && (await page.$$('[data-grade]')).length === 4 && /4 of 8 cards are worth a look/.test(await page.innerText('.glist')));
+  await page.click('[data-grade=demo-8]'); check('grade: a held card with no PSA 10 sold says WAIT and [NEED COMP]', /No PSA 10 sold yet/.test(await page.innerText('.rippy')) && /\[NEED COMP\]/.test(await page.innerText('#gradeCard')) && /none sold, checked/.test(await page.innerText('#gradeCard')));
+  await page.click('#gMore'); check('grade: See more lists every card', (await page.$$('[data-grade]')).length === 8);
+  check('grade: nothing to type anywhere', !(await page.$('#view input, #view select, #view textarea')));
 
   check('no console errors', errors.length === 0, errors.join(' | '));
   await browser.close(); srv.close();

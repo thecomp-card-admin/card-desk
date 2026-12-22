@@ -10,8 +10,19 @@ A row becomes a comp only when all of this is true:
   - that piece is not an estimate, a bulk rate, a proposal or [NEED COMP]
   - the card is identified (no "?", "unverified", "unconfirmed" in its name)
 Everything else is left out and shows as [NEED COMP] in the apps. Nothing is ever filled in by hand.
+A name that says "not visible" still counts when a note reads "VP DECISION ... #<card number> CONFIRMED" for that same number.
 
-Usage: build_feed.py cards.json out.json [--episodes 1,2,3] [--min-n 1] [--drops releases.json] [--report]
+For the Grade tab a comp can also carry:
+  graded: what the newest dated note says PSA 10s and PSA 9s sold for (median + n), or that none sold
+  raw2:   a newer raw median from that same note
+  hold:   the note says PSA BATCH HOLD
+  status: Sold or Grading, so the app stops asking about it
+and the feed carries the PSA fee table with the day it was checked on psacard.com (tools/psa-fees.json).
+
+Usage: build_feed.py cards.json out.json [--episodes 1,2,3] [--min-n 1] [--products p.json] [--drops releases.json]
+                     [--psa psa-fees.json] [--prev old-feed.json] [--report]
+cards.json may be the saved tool result as it is. --prev keeps the old drops and fees when a new file is not given,
+and refuses to replace the feed when more than a third of its comps would vanish.
 """
 import argparse, datetime, json, re, sys
 
@@ -96,6 +107,51 @@ def basis(notes, median, n, today):
     return best
 
 
+MONEY = r'\$([\d,]+(?:\.\d\d)?)'
+GAP = r'(?:(?!PSA|CGC|SGC|BGS|TAG|\bRAW\b)[^|;]){0,90}?'
+NONE_SOLD = r'(?:PSA 10/9 sold n\s*=\s*0|PSA 9/10 sold[^|.;]{0,30}: 0 results|0 PSA 10 \(or any graded\) sales)'
+
+
+def graded(notes, today):
+    """{10: {...}, 9: {...}, 'raw': {...}} from the newest dated grade note. Only "median $X, n=N" or an explicit zero counts."""
+    out = {}
+
+    def keep(k, v):
+        if k not in out or v['asof'] > out[k]['asof']:
+            out[k] = v
+    for piece in notes.split('|'):
+        # A piece can hold more than one call, so cut it at each one.
+        for part in re.split(r'(?=GRADE (?:CALL|SWEEP) \d)', piece):
+            head = re.match(r'GRADE (?:CALL|SWEEP) ', part)
+            if not head and not re.search(NONE_SOLD, part):
+                continue
+            m = DATE.search(part); d = parse_date(m, today) if m else None
+            if not d:
+                continue
+            day = d.isoformat()
+            for g in (10, 9):
+                a = re.search(r'PSA %d\b(?!/)%smedian\s*%s\s*,?\s*n\s*=\s*(\d+)' % (g, GAP, MONEY), part)
+                b = re.search(r'PSA %d n\s*=\s*(\d+) median\s*%s' % (g, MONEY), part)
+                med, n = (a.group(1), a.group(2)) if a else (b.group(2), b.group(1)) if b else (None, None)
+                if med and int(n) > 0:
+                    keep(g, {'median': float(med.replace(',', '')), 'n': int(n), 'asof': day, 'source': 'eBay sold, 90 days'})
+                elif re.search(r'PSA %d n\s*=\s*0\b|%s' % (g, NONE_SOLD), part) or (g == 10 and re.search(r'\b0 PSA 10 sales', part)):
+                    keep(g, {'median': None, 'n': 0, 'asof': day, 'source': 'eBay sold, 90 days'})
+            r = re.search(r'\bRAW 30d ' + MRE + r' \d{1,2}\s*-\s*(?:(' + MRE + r') )?(\d{1,2}) median ' + MONEY + r', n\s*=\s*(\d+)', part)
+            if r and int(r.group(4)) > 0:
+                mo = r.group(1) or re.search(r'RAW 30d (' + MRE + ')', part).group(1)
+                e = parse_date(DATE.match('%s %s' % (mo, r.group(2))), today)
+                if e:
+                    keep('raw', {'median': float(r.group(3).replace(',', '')), 'n': int(r.group(4)), 'asof': e.isoformat(), 'source': 'eBay sold, 30-day median'})
+    return out
+
+
+def confirmed(name, notes):
+    """VP confirmed this exact card number after the footage left it open."""
+    m = re.search(r'VP DECISION[^|]{0,60}?(#[A-Za-z0-9-]+) CONFIRMED', notes)
+    return bool(m and re.search(re.escape(m.group(1)) + r'(?![A-Za-z0-9-])', name))
+
+
 def clean_name(s):
     """Card name only: drop production notes, keep the parts a buyer would type."""
     s = re.sub(r'\*+', '', s)
@@ -126,15 +182,16 @@ def build(rows, today, episodes=None, min_n=1, products=None):
         if episodes and ep not in episodes:
             continue
         med, n = num(row[4]), num(row[5])
+        notes = text(row[10]) + '|' + text(row[14])
         why = None
         if not med or med <= 0 or not n or n < 1:
             why = 'no sold comp'
-        elif UNSURE.search(name):
+        elif UNSURE.search(name) and not confirmed(name, notes):
             why = 'card not confirmed'
         elif n < min_n:
             why = 'n below %d' % min_n
         else:
-            asof = basis(text(row[10]) + '|' + text(row[14]), med, n, today)
+            asof = basis(notes, med, n, today)
             if not asof:
                 why = 'no dated basis for the median'
         if why:
@@ -144,7 +201,22 @@ def build(rows, today, episodes=None, min_n=1, products=None):
         if cid in seen:
             continue
         seen.add(cid)
-        c = {'id': cid, 'card': nm, 'ep': ep, 'median': round(med, 2), 'n': int(n), 'asof': asof.isoformat(), 'source': 'eBay sold, 30-day median'}
+        # The id keeps the full Board name, so it still matches the roster. The label drops the footage remark once VP confirmed the card.
+        label = re.sub(r'\s*[;,][^;()]*(?:%s)[^()]*(?=\)|$)' % UNSURE.pattern, '', nm, flags=re.I) if UNSURE.search(nm) else nm
+        if label.count('(') > label.count(')'):
+            label += ')'
+        c = {'id': cid, 'card': label, 'ep': ep, 'median': round(med, 2), 'n': int(n), 'asof': asof.isoformat(), 'source': 'eBay sold, 30-day median'}
+        g = graded(notes, today)
+        if g.get('raw') and g['raw']['asof'] > c['asof']:
+            c['raw2'] = g['raw']
+        gr = {str(k): g[k] for k in (10, 9) if k in g}
+        if gr:
+            c['graded'] = gr
+        if re.search(r'PSA BATCH HOLD', notes) and not re.search(r'PSA BATCH HOLD (?:ENDED|LIFTED|RELEASED)', notes):
+            c['hold'] = True
+        st = text(row[3])
+        if st in ('Sold', 'Shipped', 'Grading'):
+            c['status'] = 'grading' if st == 'Grading' else 'sold'
         if products and ep in products:
             c['product'] = products[ep]
         out.append(c)
@@ -169,35 +241,76 @@ def roster(rows, products=None):
     return out
 
 
-def drops(path):
+def drops(path, today, days=60):
+    """Release dates. Reads the release board's data.json ({"releases": [...]}) or a plain {"items": [...]} list."""
     d = json.load(open(path, encoding='utf-8-sig'))
-    res = []
-    for it in d.get('items', []):
-        if re.match(r'^\d{4}-\d\d-\d\d$', str(it.get('date', ''))):
-            res.append({'id': slug(it['product']), 'product': it['product'], 'date': it['date'], 'call': it.get('call', '')})
+    items = list(d.get('items') or [])
+    for r in d.get('releases') or []:
+        call = re.split(r'[^a-z]', str(r.get('decision') or '').lower())[0]
+        for k, pre in (('release_date', ''), ('preorder_date', 'Pre-order: ')):
+            if pre and str(r.get(k)) >= str(r.get('release_date')):
+                continue
+            items.append({'product': pre + str(r.get('product') or ''), 'date': r.get(k), 'call': call if call in ('rip', 'flip', 'watch', 'skip') else ''})
+    res, seen, end = [], set(), (today + datetime.timedelta(days=days)).isoformat()
+    for it in sorted(items, key=lambda x: (str(x.get('date')), str(x.get('product')))):
+        k = slug(str(it.get('product') or ''))
+        if k and k not in seen and re.match(r'^\d{4}-\d\d-\d\d$', str(it.get('date', ''))) and today.isoformat() <= it['date'] <= end:
+            seen.add(k); res.append({'id': k, 'product': it['product'], 'date': it['date'], 'call': it.get('call', '')})
     return res
+
+
+def load(path):
+    """The rows object, also when the file is a saved tool result: [{"type": "text", "text": "<note>{json}"}]."""
+    d = json.load(open(path, encoding='utf-8-sig'))
+    if isinstance(d, list):
+        for t in (x.get('text', '') for x in d if isinstance(x, dict)):
+            i = t.find('{"')
+            if i >= 0 and '"rows"' in t:
+                d = json.JSONDecoder().raw_decode(t[i:])[0]; break
+    d = d.get('value', d)
+    if not isinstance(d.get('rows'), dict) or text((d['rows'].get('1') or [None])[0]) != 'Ep':
+        raise SystemExit('That is not a read of the Cards tab (row 1 must start with "Ep").')
+    return d
+
+
+def psa_table(path):
+    p = json.load(open(path, encoding='utf-8-sig'))
+    if not re.match(r'^\d{4}-\d\d-\d\d$', p.get('asof', '')) or not str(p.get('source', '')).startswith('https://www.psacard.com/'):
+        raise SystemExit('PSA fees need a date and a psacard.com source.')
+    t = [[str(n), float(f), int(m)] for n, f, m in p['tiers']]
+    if len(t) < 3 or any(f <= 0 or m <= 0 for _, f, m in t) or [x[2] for x in t] != sorted(x[2] for x in t):
+        raise SystemExit('PSA fee table looks wrong.')
+    return {'asof': p['asof'], 'source': p['source'], 'tiers': t}
 
 
 def main():
     a = argparse.ArgumentParser()
     a.add_argument('cards'); a.add_argument('out')
     a.add_argument('--episodes'); a.add_argument('--min-n', type=int, default=1)
-    a.add_argument('--products'); a.add_argument('--drops'); a.add_argument('--today'); a.add_argument('--report', action='store_true')
+    a.add_argument('--products'); a.add_argument('--drops'); a.add_argument('--psa'); a.add_argument('--prev'); a.add_argument('--today'); a.add_argument('--report', action='store_true')
     o = a.parse_args()
     today = datetime.date.fromisoformat(o.today) if o.today else datetime.date.today()
-    d = json.load(open(o.cards, encoding='utf-8-sig'))
-    d = d.get('value', d)
+    d = load(o.cards)
+    prev = json.load(open(o.prev, encoding='utf-8-sig')) if o.prev else {}
     products = json.load(open(o.products, encoding='utf-8-sig')) if o.products else None
     comps, skipped = build(d['rows'], today, set(o.episodes.split(',')) if o.episodes else None, o.min_n, products)
     feed = {'v': 1, 'kind': 'card-feed', 'gen': today.isoformat(), 'comps': comps, 'roster': roster(d['rows'], products)}
+    if prev and len(comps) < len(prev.get('comps') or []) * 2 / 3:
+        raise SystemExit('Stopped: only %d comps, the last feed had %d. The Board read is probably incomplete.' % (len(comps), len(prev['comps'])))
     if o.drops:
-        feed['drops'] = drops(o.drops)
+        feed['drops'] = drops(o.drops, today)
+    elif prev.get('drops'):
+        feed['drops'] = prev['drops']
+    if o.psa:
+        feed['psa'] = psa_table(o.psa)
+    elif prev.get('psa'):
+        feed['psa'] = prev['psa']
     with open(o.out, 'w', encoding='utf-8') as f:
         json.dump(feed, f, ensure_ascii=False, indent=1); f.write('\n')
     print('%d comps, %d rows left out%s' % (len(comps), len(skipped), (', %d drops' % len(feed['drops'])) if o.drops else ''))
     if o.report:
         for c in comps:
-            print('  +', c['ep'], '|', c['card'], '|', c['median'], 'n', c['n'], c['asof'])
+            print('  +', c['ep'], '|', c['card'], '|', c['median'], 'n', c['n'], c['asof'], *(['|', json.dumps({k: c[k] for k in ('raw2', 'graded', 'hold', 'status') if k in c})] if {'raw2', 'graded', 'hold', 'status'} & set(c) else []))
         for s in skipped:
             print('  -', *s, sep=' | ')
 

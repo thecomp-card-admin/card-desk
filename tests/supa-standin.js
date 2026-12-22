@@ -94,9 +94,11 @@ async function start(opts) {
     q.forEach(function (v, k) {
       if (['select', 'order', 'limit'].indexOf(k) >= 0) return;
       if (ok.indexOf(k) < 0) throw new Error('bad filter ' + k);
-      const m = /^(eq|gt|gte|lt|lte)\.(.*)$/.exec(v); if (!m) throw new Error('bad op');
+      if (v === 'is.false' || v === 'is.true') { where.push('"' + k + '" is ' + v.slice(3)); return; }
+      const inn = /^in\.\((.*)\)$/.exec(v); if (inn) { args.push(inn[1].split(',')); where.push('"' + k + '" = any($' + args.length + ')'); return; }
+      const m = /^(eq|neq|gt|gte|lt|lte)\.(.*)$/.exec(v); if (!m) throw new Error('bad op');
       args.push(m[2]);
-      where.push('"' + k + '" ' + { eq: '=', gt: '>', gte: '>=', lt: '<', lte: '<=' }[m[1]] + ' $' + args.length);
+      where.push('"' + k + '" ' + { eq: '=', neq: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' }[m[1]] + ' $' + args.length);
     });
     let sql = 'select ' + (cols[0] === '*' ? '*' : cols.map(function (c) { return '"' + c + '"'; }).join(',')) + ' from public.slate_records';
     if (where.length) sql += ' where ' + where.join(' and ');
@@ -165,6 +167,7 @@ async function start(opts) {
             return send(res, 200, out);
           }
           if (u.pathname === '/rest/v1/slate_records' && req.method === 'GET') return send(res, 200, await restGet(u.searchParams, a.uid));
+          if (u.pathname === '/rest/v1/slate_grants' && req.method === 'GET') return send(res, 200, (await asUser(a.uid, function (c) { return c.query('select owner, app from public.slate_grants where grantee = $1', [a.uid]); })).rows);
           return send(res, 404, { message: 'not found' });
         }
         return send(res, 404, { message: 'not found' });
