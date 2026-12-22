@@ -46,5 +46,8 @@ with tempfile.TemporaryDirectory() as t:
     check('--prev keeps drops and fees', f2['drops'] == f['drops'] and f2['psa'] == f['psa'])
     short = w('s.json', {'rows': {'1': H, '2': rows['2']}}); r = run(short, o2, '--prev', o)
     check('a half-read Board never replaces the feed', r.returncode != 0 and 'Stopped' in r.stderr and json.load(open(o2)) == f2, r.stderr)
+    p1, p2 = w('p1.json', {'rows': {k: rows[k] for k in ('1', '2', '3')}}), w('p2.json', {'rows': {k: rows[k] for k in ('3', '4', '5')}}); o3 = os.path.join(t, 'o3.json'); r = run(p1 + ',' + p2, o3)
+    check('two overlapping reads give the same comps as one', r.returncode == 0 and json.load(open(o3))['comps'] == f['comps'], r.stderr)
+    check('reads that do not meet are refused', run(p1 + ',' + w('p3.json', {'rows': {'40': rows['4']}}), o3).returncode != 0)
     check('something that is not the Cards tab is refused', run(w('x.json', {'rows': {'1': ['Date']}}), o2).returncode != 0)
 print('all feed checks passed' if not bad else '%d failed' % bad); sys.exit(1 if bad else 0)

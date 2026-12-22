@@ -21,7 +21,7 @@ and the feed carries the PSA fee table with the day it was checked on psacard.co
 
 Usage: build_feed.py cards.json out.json [--episodes 1,2,3] [--min-n 1] [--products p.json] [--drops releases.json]
                      [--psa psa-fees.json] [--prev old-feed.json] [--report]
-cards.json may be the saved tool result as it is. --prev keeps the old drops and fees when a new file is not given,
+cards.json may be the saved tool result as it is; for a tab too big for one read, give several files: a.txt,b.txt. --prev keeps the old drops and fees when a new file is not given,
 and refuses to replace the feed when more than a third of its comps would vanish.
 """
 import argparse, datetime, json, re, sys
@@ -259,7 +259,20 @@ def drops(path, today, days=60):
     return res
 
 
-def load(path):
+def load(paths):
+    """The Cards rows from one saved read, or from several ("a.txt,b.txt") when the tab is too big for one. Overlaps are fine."""
+    out = {}
+    for p in paths.split(','):
+        out.update(load_one(p))
+    if text((out.get('1') or [None])[0]) != 'Ep':
+        raise SystemExit('That is not a read of the Cards tab (row 1 must start with "Ep").')
+    nums = sorted(map(int, out)); gap = [b for a, b in zip(nums, nums[1:]) if b - a > 5]
+    if gap:
+        raise SystemExit('Rows are missing before row %d: the reads do not meet.' % gap[0])
+    return {'rows': out}
+
+
+def load_one(path):
     """The rows object, also when the file is a saved tool result: [{"type": "text", "text": "<note>{json}"}]."""
     d = json.load(open(path, encoding='utf-8-sig'))
     if isinstance(d, list):
@@ -268,9 +281,9 @@ def load(path):
             if i >= 0 and '"rows"' in t:
                 d = json.JSONDecoder().raw_decode(t[i:])[0]; break
     d = d.get('value', d)
-    if not isinstance(d.get('rows'), dict) or text((d['rows'].get('1') or [None])[0]) != 'Ep':
-        raise SystemExit('That is not a read of the Cards tab (row 1 must start with "Ep").')
-    return d
+    if not isinstance(d.get('rows'), dict):
+        raise SystemExit('No rows in %s.' % path)
+    return d['rows']
 
 
 def psa_table(path):
