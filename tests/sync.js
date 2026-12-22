@@ -1,5 +1,5 @@
 // Card Desk sync, end to end against the local Supabase stand-in (real Postgres running supabase/slate.sql).
-// Phone sets up a rip, the Echo taps, the phone names the card, the Echo total moves. Then the pipeline
+// Phone sets up a rip, the Echo taps, the phone names the card, the Echo total moves. Then the laptop key
 // reader reads the same rows read-only. Run: CHROME=/usr/bin/google-chrome node tests/sync.js
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -49,19 +49,22 @@ async function until(fn, ms, what) { const end = Date.now() + ms; while (Date.no
   await until(async function () { return /\$42\.00/.test(await ec.textContent('.huge')); }, 15000, 'echo total');
   check('naming it on the phone moves the total on the Echo within 15 s', true);
 
-  // Pipeline reader: password sign-in, reads only what it was granted, writes nothing.
-  await sb.addUser('pipeline@example.com', 'pw-test-only');
-  const rd = async function (pth, tok, init) { return fetch(sb.url + pth, Object.assign({ headers: { apikey: sb.key, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' } }, init)); };
-  const tk = (await (await fetch(sb.url + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: sb.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'pipeline@example.com', password: 'pw-test-only' }) })).json()).access_token;
-  const q = '/rest/v1/slate_records?select=store,id,data&app=eq.card-desk';
-  check('pipeline reader sees nothing before the grant', (await (await rd(q, tk)).json()).length === 0);
-  const sql = fs.readFileSync(path.join(ROOT, 'supabase/slate.sql'), 'utf8'), m = /-- PIPELINE GRANT[\s\S]*?-- (insert[\s\S]*?;)/.exec(sql);
-  await sb.db.query(m[1].replace(/\n-- ?/g, '\n').replace('YOUR-EMAIL', 'vp@example.com').replace('PIPELINE-USER-EMAIL', 'pipeline@example.com'));
-  const got = await (await rd(q, tk)).json();
-  check('pipeline reader sees the rip after the grant', got.some(function (r) { return r.store === 'pull'; }) && got.some(function (r) { return r.store === 'ses'; }), got.length + ' rows');
-  await rd('/rest/v1/rpc/push_slate', tk, { method: 'POST', body: JSON.stringify({ p_app: 'card-desk', p_rows: [{ store: 'pull', id: got.find(function (r) { return r.store === 'pull'; }).id, u: 9e15, data: { x: 1 } }] }) });
-  const own = await sb.rows("where app='card-desk' and store='pull' and user_id=(select id from auth.users where email='vp@example.com')");
-  check('pipeline reader cannot change VP rows', own.length === 1 && own[0].data.tier === 'hit');
+  // Laptop key: reads VP's rows for the apps it covers, nothing else, and stops when turned off.
+  const K = 'a'.repeat(64), rd = async function (k, app, after) { const r = await fetch(sb.url + '/rest/v1/rpc/read_slate', { method: 'POST', headers: { apikey: sb.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_key: k, p_app: app, p_after: after || 0, p_limit: 1000 }) }); return { s: r.status, j: await r.json() }; };
+  check('laptop key: refused before it is registered', (await rd(K, 'card-desk')).s === 403);
+  await sb.addUser('hub@example.com'); await sb.addUser('other@example.com');
+  await sb.db.query("insert into slate_grants (owner, grantee, app) select o.id, g.id, 'tax-office' from auth.users o, auth.users g where o.email = 'vp@example.com' and g.email = 'hub@example.com'");
+  await sb.db.query("insert into slate_records (user_id, app, store, id, data, u) select id, 'card-desk', 'pull', 'theirs', '{}', 1 from auth.users where email = 'other@example.com'");
+  const sql = fs.readFileSync(path.join(ROOT, 'supabase/slate.sql'), 'utf8'), m = /-- (insert into public\.slate_keys[\s\S]*?;)/.exec(sql), fp = require('crypto').createHash('sha256').update(K).digest('hex');
+  await sb.db.query(m[1].replace(/\n-- ?/g, '\n').replace('FINGERPRINT', fp));
+  const got = await rd(K, 'card-desk');
+  check('laptop key: reads the rip', got.s === 200 && got.j.some(function (r) { return r.store === 'pull'; }) && got.j.some(function (r) { return r.store === 'ses'; }), got.j.length + ' rows');
+  check('laptop key: never another person\'s rows', !got.j.some(function (r) { return r.id === 'theirs'; }));
+  check('laptop key: other apps, wrong keys and the fingerprint itself are refused', (await rd(K, 'tax-office')).s === 403 && (await rd('b'.repeat(64), 'card-desk')).s === 403 && (await rd(fp, 'card-desk')).s === 403 && (await rd('', 'card-desk')).s === 403);
+  check('laptop key: only newer rows after a point', (await rd(K, 'card-desk', got.j[got.j.length - 1].seq)).j.length === 0);
+  const no = async function (role, q) { try { await sb.asUser(null, function (c) { return c.query(q); }, role); return false; } catch (e) { return e.code === '42501'; } };
+  check('laptop key: the key list cannot be read or changed through the API', await no('anon', 'select * from public.slate_keys') && await no('authenticated', 'select * from public.slate_keys') && await no('anon', "insert into public.slate_keys (hash, owner, apps) values ('x', gen_random_uuid(), '{card-desk}')"));
+  await sb.db.query("update public.slate_keys set revoked_at = now()"); check('laptop key: turned off means refused', (await rd(K, 'card-desk')).s === 403);
   check('no page errors', errs.length === 0, errs.join(' | '));
   await br.close(); srv.close(); if (sb.stop) await sb.stop();
   console.log(failures ? failures + ' failed' : 'all sync checks passed'); process.exit(failures ? 1 : 0);
