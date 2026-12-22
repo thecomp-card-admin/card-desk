@@ -64,3 +64,9 @@
 .grow-line .stamp { font-size: .75rem; padding: .35rem 0; border-radius: 4px; } .grow-line .nm { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; font-size: .95rem; }
 .grow-line .v { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; } .grow-line .v small { display: block; font-weight: 400; color: var(--muted); }
 .gmore { width: 100%; min-height: 48px; border: 0; border-top: 1px solid var(--lo, var(--line)); font: inherit; font-weight: 700; color: var(--text); cursor: pointer; }
+/* Score */
+.keeps.score { margin-top: .6rem; } .score .keep { grid-template-columns: 3.3rem minmax(0, 1fr) 5.4rem; }
+.score-head, .score-line { display: grid; grid-template-columns: minmax(0, 1fr) 3.2rem 3.4rem 3.2rem; gap: .4rem; align-items: center; padding: .25rem .75rem; } .score-head { font-size: .85rem; font-weight: 700; padding: .5rem .75rem; }
+.score-line { width: 100%; min-height: 48px; border: 0; border-top: 1px solid var(--lo, var(--line)); background: none; color: var(--text); font: inherit; font-size: .95rem; font-variant-numeric: tabular-nums; text-align: right; cursor: pointer; }
+.score-head span:not(:first-child) { text-align: right; } .score-line .nm { text-align: left; line-height: 1.2; overflow-wrap: anywhere; } .score-line small { display: block; font-weight: 700; font-size: .8rem; } .score-line[data-all] { font-weight: 700; }
+.score-wait { border-top: 1px solid var(--lo, var(--line)); font-size: .85rem; line-height: 1.35; } .score-wait summary { min-height: 48px; padding: .5rem .75rem; display: flex; align-items: center; cursor: pointer; } .score-wait summary::after { content: '\25BE'; margin-left: auto; padding-left: .6rem; } .score-wait[open] summary::after { content: '\25B4'; } .score-wait ul { list-style: none; margin: 0; padding: 0 .75rem .6rem; } .score-wait li { padding: .35rem 0; } .score-wait li small { display: block; color: var(--muted); }

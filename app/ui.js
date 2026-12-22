@@ -1,4 +1,4 @@
-// Phone screens: Buy (Rip Math, Drops, Show Floor) · Rip · Pulls · Grade · Data.
+// Phone screens: Buy (Rip Math, Drops, Show Floor) · Rip · Pulls · Grade · Score · Data.
 import * as A from '../app.js';
 import { allIn, boxSim, chase, clipNow, clipTime, floorCheck, num, pullTime, stamp, totals, validComp } from './math.js';
 import { findComps } from './feed.js';
@@ -8,13 +8,14 @@ import { mountBackup, demoBanner, toast } from '../kit/backup.js';
 import { registerSW, wireInstall, wireOnline } from '../kit/pwa.js';
 import { rippyHtml, rippySay } from './rippy.js';
 import { barsHtml, basisText, emptyText, gradeModel, oldText, rippyLine, shortDate, stampHtml } from './gradeview.js';
+import { scoreHtml } from './scoreview.js';
 import { wireSwipe } from '../kit/swipe.js';
 import { mountAccount, mountSyncChip } from '../kit/account-ui.js';
 
 const store = A.store, $ = function (id) { return document.getElementById(id); };
 const view = $('view');
-const TABS = ['buy', 'rip', 'pulls', 'grade', 'data'];
-let buyTab = 'math', paint = null, sheet = null, showSkips = false;
+const TABS = ['buy', 'rip', 'pulls', 'grade', 'score', 'data'];
+let buyTab = 'math', paint = null, sheet = null, showSkips = false, scorePick = '';
 
 export function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 const need = '<span class="need">' + NEED + '</span>';
@@ -263,6 +264,13 @@ function vGrade() {
   if ($('gMore')) $('gMore').addEventListener('click', function () { showSkips = true; vGrade(); });
 }
 
+// ---------------------------------------------------------------- Score
+function vScore() {
+  const d = store.get();
+  view.innerHTML = scoreHtml(A.book(d), d.set, scorePick, A.acct.state().signedIn);
+  view.querySelectorAll('[data-score]').forEach(function (n) { n.addEventListener('click', function () { scorePick = n.dataset.score; vScore(); window.scrollTo(0, 0); }); });
+}
+
 // ---------------------------------------------------------------- Data
 function vData() {
   const d = store.get(), b = A.book(d), auto = !!(d.auto && b === d.auto);
@@ -286,7 +294,8 @@ function route() {
   let t = location.hash.replace('#', ''); if (TABS.indexOf(t) < 0) t = A.live() ? 'rip' : 'buy';
   document.querySelectorAll('nav.tabs a').forEach(function (a) { if (a.getAttribute('href') === '#' + t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   paint = null;
-  ({ buy: vBuy, rip: vRip, pulls: vPulls, grade: vGrade, data: vData })[t]();
+  $('foot').textContent = t === 'score' ? 'Score uses the Board\u2019s own totals, estimates included.' : 'Prices are dated sold comps only. No comp, no number.';
+  ({ buy: vBuy, rip: vRip, pulls: vPulls, grade: vGrade, score: vScore, data: vData })[t]();
 }
 window.addEventListener('hashchange', function () { route(); window.scrollTo(0, 0); });
 setInterval(function () { if (paint) paint(); }, 500);

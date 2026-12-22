@@ -28,7 +28,21 @@ export function readFeed(text) {
   });
   const drops = (f.drops || []).filter(function (d) { return d && d.product && /^\d{4}-\d\d-\d\d$/.test(d.date); })
     .map(function (d) { return { id: String(d.id || d.product).slice(0, 100), product: String(d.product).slice(0, 160), date: d.date, call: String(d.call || ''), src: 'feed' }; });
-  return { ok: true, gen: String(f.gen || ''), comps: comps, psa: readPsa(f.psa), drops: drops, hasDrops: Array.isArray(f.drops), bad: bad.length };
+  return { ok: true, gen: String(f.gen || ''), comps: comps, psa: readPsa(f.psa), boxes: readBoxes(f.boxes), drops: drops, hasDrops: Array.isArray(f.drops), bad: bad.length };
+}
+// Opened boxes for the Score tab. A box that is missing a cost, or whose cards don't add up on the Board, comes in as waiting.
+export function readBoxes(list) {
+  const seen = {}, out = [];
+  (Array.isArray(list) ? list : []).slice(0, 200).forEach(function (b) {
+    if (!b || !b.id || !b.product || seen[b.id]) return; seen[b.id] = 1;
+    const ok = function (n) { return typeof n === 'number' && isFinite(n); }, cards = (Array.isArray(b.cards) ? b.cards : []).filter(function (p) { return ok(p) && p > 0; }).slice(0, 600);
+    const x = { id: String(b.id).slice(0, 100), product: String(b.product).slice(0, 160), short: String(b.short || b.product).slice(0, 80), ep: String(b.ep || ''), paid: ok(b.paid) && b.paid >= 0 ? b.paid : null };
+    if (b.best && b.best.card && ok(b.best.median) && b.best.median > 0 && b.best.n >= 1) x.best = { card: String(b.best.card).slice(0, 160), median: b.best.median, n: Math.floor(b.best.n) };
+    if (b.wait || x.paid == null || !cards.length || cards.length !== b.cards.length) x.wait = ['cost', 'cards', 'total'].indexOf(b.wait) >= 0 ? b.wait : x.paid == null ? 'cost' : 'cards';
+    else { x.cards = cards; x.sold = Math.max(0, Math.min(cards.length, Math.floor(Number(b.sold) || 0))); x.gone = Math.max(0, Math.floor(Number(b.gone) || 0)); }
+    out.push(x);
+  });
+  return out;
 }
 export function findComps(comps, q, limit) {
   const words = String(q || '').toLowerCase().split(/[^a-z0-9/#]+/).filter(Boolean);
@@ -40,8 +54,8 @@ export function findComps(comps, q, limit) {
 export function joinFeed(rows) {
   const by = {}; (rows || []).forEach(function (r) { if (r && r.data) by[r.id] = r.data; });
   const m = by.meta; if (!m || !(m.parts >= 1)) return null;
-  const f = { v: 1, kind: 'card-feed', gen: m.gen, psa: m.psa, comps: [], drops: [] };
-  for (let i = 0; i < m.parts; i++) { const p = by['p' + i]; if (!p || p.sha !== m.sha) return null; f.comps = f.comps.concat(p.comps || []); f.drops = f.drops.concat(p.drops || []); }
-  if (f.comps.length !== m.comps) return null;
+  const f = { v: 1, kind: 'card-feed', gen: m.gen, psa: m.psa, comps: [], drops: [], boxes: [] };
+  for (let i = 0; i < m.parts; i++) { const p = by['p' + i]; if (!p || p.sha !== m.sha) return null; f.comps = f.comps.concat(p.comps || []); f.drops = f.drops.concat(p.drops || []); f.boxes = f.boxes.concat(p.boxes || []); }
+  if (f.comps.length !== m.comps || f.boxes.length !== (m.boxes || 0)) return null;
   const r = readFeed(JSON.stringify(f)); return r.ok ? Object.assign(r, { sha: m.sha }) : null;
 }

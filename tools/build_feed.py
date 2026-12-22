@@ -19,8 +19,12 @@ For the Grade tab a comp can also carry:
   status: Sold or Grading, so the app stops asking about it
 and the feed carries the PSA fee table with the day it was checked on psacard.com (tools/psa-fees.json).
 
+For the Score tab (--boxes) the feed carries every opened box: what was paid (Boxes tab, all-in cost) and each priced card's value.
+  A box counts only when it has a final cost and the Cards tab has a TOTAL row that the priced cards add up to, to the cent.
+  The rest go in as waiting, with the reason. Bulk lots are left out, as in the Board's own totals.
+
 Usage: build_feed.py cards.json out.json [--episodes 1,2,3] [--min-n 1] [--products p.json] [--drops releases.json]
-                     [--psa psa-fees.json] [--prev old-feed.json] [--report]
+                     [--psa psa-fees.json] [--boxes board.xlsx] [--prev old-feed.json] [--report]
 cards.json may be the saved tool result as it is; for a tab too big for one read, give several files: a.txt,b.txt. --prev keeps the old drops and fees when a new file is not given,
 and refuses to replace the feed when more than a third of its comps would vanish.
 """
@@ -241,6 +245,111 @@ def roster(rows, products=None):
     return out
 
 
+SPORT = {'FB': 'Football', 'BK': 'Basketball', 'BB': 'Baseball', 'HK': 'Hockey'}
+FORMAT = re.compile(r'\b(?:hanger|value|mega|blaster|jumbo|calendar)\b', re.I)
+
+
+def box_name(s):
+    """The product as a buyer would say it: no notes in brackets, no "hobby box", sports spelled out."""
+    s = re.sub(r'\s*\([^)]*\)?', '', s)
+    s = re.sub(r'\s+hobby(?:\s+box)?\b', '', s, flags=re.I)
+    return re.sub(r'\s+', ' ', re.sub(r'\b(%s)\b' % '|'.join(SPORT), lambda m: SPORT[m.group(1)], s)).strip()
+
+
+def short_names(names, today):
+    """Row labels: drop the brand, and the year too unless the box is two or more years old or two boxes would read the same."""
+    def cut(n, year):
+        n = re.sub(r'\b(?:Topps|Panini|Upper Deck)\s+', '', n)
+        if not year:
+            n = re.sub(r'^\d{4}(?:-\d\d)?\s+', '', n)
+        n = re.sub(r'(?<=value|.mega) box\b', '', n)
+        if FORMAT.search(n) or len(n) > 22:
+            n = re.sub(r'\b(%s)\b' % '|'.join(SPORT.values()), lambda m: next(k for k, v in SPORT.items() if v == m.group(1)), n)
+        return n
+    plain = [re.sub(r' x\d+$', '', cut(n, False)) for n in names]
+    out = []
+    for n, p in zip(names, plain):
+        y = re.match(r'(\d{4})', n)
+        out.append(cut(n, plain.count(p) > 1 or bool(y and today.year - int(y.group(1)) >= 2)))
+    return out
+
+
+def load_boxes(path):
+    """Rows of the Boxes tab as dicts. Reads the Board saved as .xlsx, or a readCells answer."""
+    if path.lower().endswith('.xlsx'):
+        import openpyxl
+        w = openpyxl.load_workbook(path, data_only=True, read_only=True)
+        if 'Boxes' not in w.sheetnames:
+            raise SystemExit('No Boxes tab in %s.' % path)
+        grid = [list(r) for r in w['Boxes'].iter_rows(values_only=True)]
+    else:
+        d = load_one(path); grid = [d[k] for k in sorted(d, key=int)]
+    head = [text(x) for x in grid[0]] if grid else []
+    if head[:2] != ['Ep', 'Product'] or 'All-in cost' not in head or 'Status' not in head:
+        raise SystemExit('The Boxes tab has different columns now: %s' % head[:8])
+    ix = {k: head.index(k) for k in ('Ep', 'Product', 'Status', 'All-in cost')}
+    return [{k: (r[i] if i < len(r) else None) for k, i in ix.items()} for r in grid[1:] if len(r) > 1 and text(r[1])]
+
+
+def words(s):
+    return set(re.findall(r'[a-z0-9&]+', box_name(s).lower().replace('-', ' ')))
+
+
+def boxes(rows, table, products, today):
+    """[{...}] for the Score tab, plus notes for the weekly task. Prices are never filled in: a box that does not add up waits."""
+    keys = {}
+    for r in sorted((k for k in rows if k != '1'), key=int):
+        row = rows[r] + [None] * 15; name = text(row[1]); g = keys.setdefault(ep_key(cell(row[0])), {'m': [], 'n': 0, 'gone': 0, 'total': None, 'said': '', 'best': None})
+        med, n = num(row[4]), num(row[5])
+        if name.startswith('TOTAL'):
+            g['total'], g['said'] = med, text(row[5])
+        elif name and not name.startswith('Bulk') and med and med > 0:
+            g['m'].append(round(med, 2)); g['n'] += bool(n and n >= 1); g['gone'] += text(row[3]) in ('Sold', 'Shipped') or bool(num(row[7]))
+            if n and n >= 1 and (g['best'] is None or med > g['best']['median']):
+                label = re.sub(r'\s*\([^)]*$|\s*\([^)]{24,}\)', '', clean_name(name)).strip(' ,;')
+                g['best'] = {'card': label, 'median': round(med, 2), 'n': int(n)}
+    opened = [b for b in table if text(b['Status']) == 'Ripped']
+    full = [box_name(text(b['Product'])) for b in opened]; short = short_names(full, today)
+    mine = [set() for _ in opened]
+    for i, b in enumerate(opened):          # the episode number decides; without one, the product name has to fit exactly one box
+        if text(b['Ep']) and ep_key(cell(b['Ep'])) in keys:
+            mine[i].add(ep_key(cell(b['Ep'])))
+    taken = set().union(*mine) if mine else set(); notes = []
+    for k in keys:
+        if k in taken:
+            continue
+        want = words((products or {}).get(k, '')); fit = [i for i, b in enumerate(opened) if want and not text(b['Ep']) and want <= words(text(b['Product']))]
+        if len(fit) == 1:
+            mine[fit[0]].add(k)
+        else:
+            notes.append('Cards "%s": %s' % (k, 'no product name in feed_products.json' if not want else 'fits %d boxes' % len(fit)))
+    out = []
+    for i, b in enumerate(opened):
+        gs = [keys[k] for k in sorted(mine[i])]; paid = num(b['All-in cost']); m = [v for g in gs for v in g['m']]
+        x = {'id': slug(full[i]), 'product': full[i], 'short': short[i], 'paid': None if paid is None else round(paid, 2)}
+        if len(mine[i]) == 1 and re.match(r'^\d+$', min(mine[i])):
+            x['ep'] = min(mine[i])
+        best = max((g['best'] for g in gs if g['best']), key=lambda c: c['median'], default=None)
+        if best:
+            x['best'] = best
+        total = gs[0]['total'] if len(gs) == 1 else None
+        if paid is None:
+            x['wait'] = 'cost'
+        elif total is None:
+            x['wait'] = 'cards'
+        elif abs(sum(m) - total) > 0.011:
+            x['wait'] = 'total'; notes.append('%s: priced cards add up to $%.2f, the Board total says $%.2f' % (full[i], sum(m), total))
+        else:
+            s = re.search(r'(\d+) sold', gs[0]['said'])
+            x['cards'] = sorted(m, reverse=True); x['sold'] = min(len(m), int(s.group(1)) if s else gs[0]['n'] if 'EST' in gs[0]['said'] else len(m))
+            if gs[0]['gone']:
+                x['gone'] = gs[0]['gone']
+        out.append(x)
+    if len({x['id'] for x in out}) != len(out):
+        raise SystemExit('Two boxes on the Board have the same product name.')
+    return out, notes
+
+
 def drops(path, today, days=60):
     """Release dates. Reads the release board's data.json ({"releases": [...]}) or a plain {"items": [...]} list."""
     d = json.load(open(path, encoding='utf-8-sig'))
@@ -300,7 +409,7 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument('cards'); a.add_argument('out')
     a.add_argument('--episodes'); a.add_argument('--min-n', type=int, default=1)
-    a.add_argument('--products'); a.add_argument('--drops'); a.add_argument('--psa'); a.add_argument('--prev'); a.add_argument('--today'); a.add_argument('--report', action='store_true')
+    a.add_argument('--products'); a.add_argument('--drops'); a.add_argument('--psa'); a.add_argument('--boxes'); a.add_argument('--prev'); a.add_argument('--today'); a.add_argument('--report', action='store_true')
     o = a.parse_args()
     today = datetime.date.fromisoformat(o.today) if o.today else datetime.date.today()
     d = load(o.cards)
@@ -318,6 +427,14 @@ def main():
         feed['psa'] = psa_table(o.psa)
     elif prev.get('psa'):
         feed['psa'] = prev['psa']
+    notes = []
+    if o.boxes:
+        feed['boxes'], notes = boxes(d['rows'], load_boxes(o.boxes), products, today)
+        was, now = (sum(1 for x in (f.get('boxes') or []) if 'wait' not in x) for f in (prev, feed))
+        if now < was:
+            raise SystemExit('Stopped: only %d finished boxes, the last feed had %d. %s' % (now, was, '; '.join(notes)))
+    elif prev.get('boxes'):
+        feed['boxes'] = prev['boxes']
     with open(o.out, 'w', encoding='utf-8') as f:
         json.dump(feed, f, ensure_ascii=False, indent=1); f.write('\n')
     print('%d comps, %d rows left out%s' % (len(comps), len(skipped), (', %d drops' % len(feed['drops'])) if o.drops else ''))
@@ -326,6 +443,10 @@ def main():
             print('  +', c['ep'], '|', c['card'], '|', c['median'], 'n', c['n'], c['asof'], *(['|', json.dumps({k: c[k] for k in ('raw2', 'graded', 'hold', 'status') if k in c})] if {'raw2', 'graded', 'hold', 'status'} & set(c) else []))
         for s in skipped:
             print('  -', *s, sep=' | ')
+        for x in feed.get('boxes') or []:
+            print('  box', x['short'], '| paid', x['paid'], '|', 'waiting: ' + x['wait'] if 'wait' in x else 'worth %.2f, %d cards, %d from sales' % (sum(x['cards']), len(x['cards']), x['sold']))
+        for s in notes:
+            print('  box note:', s)
 
 
 if __name__ == '__main__':

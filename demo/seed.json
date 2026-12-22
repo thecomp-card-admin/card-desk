@@ -46,7 +46,117 @@
       10000
      ]
     ]
-   }
+   },
+   "boxes": [
+    {
+     "id": "demo-b1",
+     "product": "Demo Hobby Box",
+     "short": "Demo Hobby",
+     "ep": "1",
+     "paid": 120,
+     "cards": [
+      96,
+      42,
+      18.5,
+      9,
+      3.25,
+      1.75,
+      1.5,
+      1
+     ],
+     "sold": 8,
+     "best": {
+      "card": "Rookie center auto",
+      "median": 96,
+      "n": 14
+     }
+    },
+    {
+     "id": "demo-b2",
+     "product": "Demo Baseball Hobby Box",
+     "short": "Demo Baseball",
+     "ep": "2",
+     "paid": 90,
+     "cards": [
+      12.5,
+      6,
+      4.5,
+      2,
+      1.25,
+      1,
+      1,
+      0.75,
+      0.5,
+      0.5
+     ],
+     "sold": 6,
+     "best": {
+      "card": "Rookie catcher auto",
+      "median": 12.5,
+      "n": 5
+     }
+    },
+    {
+     "id": "demo-b3",
+     "product": "Demo Football Value Box",
+     "short": "Demo FB value box",
+     "ep": "3",
+     "paid": 30,
+     "cards": [
+      14,
+      5,
+      3.5,
+      2.5,
+      1.5,
+      1
+     ],
+     "sold": 6,
+     "best": {
+      "card": "Rookie receiver, green",
+      "median": 14,
+      "n": 9
+     }
+    },
+    {
+     "id": "demo-b4",
+     "product": "Demo Chrome Hanger",
+     "short": "Demo Chrome hanger",
+     "ep": "4",
+     "paid": 20,
+     "cards": [
+      3,
+      2.25,
+      1.5,
+      1,
+      0.5
+     ],
+     "sold": 4,
+     "best": {
+      "card": "Star guard refractor",
+      "median": 3,
+      "n": 11
+     }
+    },
+    {
+     "id": "demo-b5",
+     "product": "Demo Holiday Calendar",
+     "short": "Demo calendar",
+     "paid": 60,
+     "best": {
+      "card": "Numbered insert",
+      "median": 75,
+      "n": 3
+     },
+     "wait": "cards"
+    },
+    {
+     "id": "demo-b6",
+     "product": "Demo Mega Box x2",
+     "short": "Demo mega box x2",
+     "paid": null,
+     "wait": "cost"
+    }
+   ]
   },
   "sessions": [
    {

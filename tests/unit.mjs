@@ -81,4 +81,28 @@ t('feed from DeskHub: whole set or nothing', () => {
   const f = F.joinFeed(rows); assert.equal(f.comps.length, 2); assert.equal(f.drops.length, 1); assert.equal(f.sha, 's1');
   assert.equal(F.joinFeed(rows.slice(0, 2)), null); rows[2].data.sha = 'old'; assert.equal(F.joinFeed(rows), null); assert.equal(F.joinFeed([]), null);
 });
+const SF = JSON.parse(fs.readFileSync(new URL('./fixture-score.json', import.meta.url), 'utf8')), gradeUrl = 'data:text/javascript;base64,' + Buffer.from(fs.readFileSync(new URL('../app/grade.js', import.meta.url), 'utf8').replace("'./math.js'", "'" + mathUrl + "'")).toString('base64');
+const S = await import('data:text/javascript;base64,' + Buffer.from(fs.readFileSync(new URL('../app/score.js', import.meta.url), 'utf8').replace("'./math.js'", "'" + mathUrl + "'").replace("'./grade.js'", "'" + gradeUrl + "'")).toString('base64'));
+const sb = S.scoreBoard(F.readBoxes(SF.boxes), SF.set);
+t('score: paid, worth, keep and order match the fixture the laptop export is tested against', () => {
+  assert.deepEqual(sb.done.map(function (x) { return [x.id, x.paid, x.worth, x.keep, x.diff, x.back]; }), SF.expect);
+  assert.deepEqual([sb.all.paid, sb.all.worth, sb.all.keep, sb.all.diff, sb.all.back], SF.all); assert.equal(sb.all.won, 2); assert.equal(sb.all.gone, 1);
+});
+t('score: a card that would lose money counts as $0, and $20 and up ships in a box', () => { assert.equal(S.keepOf([1.56], SF.set), 0); assert.equal(S.keepOf([19.99], SF.set), 15.98); assert.equal(S.keepOf([20], SF.set), 12.35); });
+t('score: unfinished boxes are in no total, and one that already beat its cost is named', () => { assert.equal(sb.wait.length, 2); assert.equal(sb.hot.id, 'd'); assert.equal(S.scoreBoard([], SF.set).all, null); });
+t('score: what Rippy says', () => {
+  const say = function (id) { return S.sayScore(sb.done.find(function (x) { return x.id === id; })); };
+  assert.deepEqual(say('a'), { m: 'paid', h: 'Box paid off!', p: 'Worth $64 more than you paid. $27 after fees.' }); assert.equal(say('b').p, 'You got back 25 cents on the dollar.'); assert.equal(say('e').h, 'Free box');
+  assert.equal(S.sayScore(sb.all).p, 'One card is 67% of everything you pulled.');
+  assert.equal(S.sayScore(S.scoreBox({ id: 'z', product: 'Z', paid: 10, cards: [9], sold: 1 }, SF.set)).p, 'Only $1.00 short.');
+  assert.equal(S.sayScore(S.scoreBox({ id: 'z', product: 'Z', paid: 10, cards: [10.5], sold: 1 }, SF.set)).p, 'Worth $1 more than you paid. Fees would eat that.');
+});
+t('feed: boxes with bad numbers wait instead of counting', () => {
+  const b = F.readBoxes([{ id: 'a', product: 'A', paid: 'free', cards: [1] }, { id: 'b', product: 'B', paid: 5, cards: [1, 'x'] }, { id: 'c', product: 'C', paid: 5, cards: [1], sold: 9 }, { id: 'c', product: 'dup', paid: 1, cards: [1] }, {}]);
+  assert.deepEqual(b.map(function (x) { return x.wait || x.sold; }), ['cost', 'cards', 1]);
+});
+t('feed from DeskHub: boxes ride along, and missing boxes hold the whole set back', () => {
+  const rows = [{ id: 'meta', data: { gen: '2026-12-22', sha: 's1', parts: 2, comps: 1, boxes: 1 } }, { id: 'p0', data: { sha: 's1', comps: [comp] } }, { id: 'p1', data: { sha: 's1', boxes: [SF.boxes[0]] } }];
+  assert.equal(F.joinFeed(rows).boxes.length, 1); rows[1].data = { sha: 's1', comps: [comp] }; rows[2].data = { sha: 's1' }; assert.equal(F.joinFeed(rows), null);
+});
 console.log(n + ' unit checks passed');

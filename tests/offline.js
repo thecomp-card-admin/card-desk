@@ -141,7 +141,7 @@ function check(name, ok, detail) {
   check('clip head start shifts every pull in that clip', /00:3[12]/.test(await page.innerText('#view')));
   for (const w of [[390, 844], [375, 667]]) {
     await page.setViewportSize({ width: w[0], height: w[1] });
-    for (const t of ['buy', 'rip', 'pulls', 'grade', 'data']) {
+    for (const t of ['buy', 'rip', 'pulls', 'grade', 'score', 'data']) {
       await page.goto(url + '?demo=1#' + t); await page.reload(); await page.waitForSelector('#view .card');
       const o = await page.evaluate(function () { return { over: document.documentElement.scrollWidth - innerWidth, tiny: [].filter.call(document.querySelectorAll('button, .btn, .tabs a, summary'), function (b) { const r = b.getBoundingClientRect(); return r.width && r.height < 40; }).length }; });
       check(t + ' fits ' + w.join('x'), o.over <= 0 && !o.tiny, JSON.stringify(o));
@@ -155,6 +155,14 @@ function check(name, ok, detail) {
   await page.click('[data-grade=demo-8]'); check('grade: a held card with no PSA 10 sold says WAIT and [NEED COMP]', /No PSA 10 sold yet/.test(await page.innerText('.rippy')) && /\[NEED COMP\]/.test(await page.innerText('#gradeCard')) && /none sold, checked/.test(await page.innerText('#gradeCard')));
   await page.click('#gMore'); check('grade: See more lists every card', (await page.$$('[data-grade]')).length === 8);
   check('grade: nothing to type anywhere', !(await page.$('#view input, #view select, #view textarea')));
+
+  // Box Score on the phone.
+  await page.goto(url + '?demo=1#score'); await page.reload(); await page.waitForSelector('#scoreCard');
+  check('score: opens on all boxes, waiting ones named but not counted', /1 of 4 paid off/.test(await page.innerText('.rippy')) && /\$260\.00/.test(await page.innerText('#scoreCard')) && (await page.$$('[data-score]')).length === 5 && /2 more rips not counted yet/.test(await page.innerText('.score-wait')) && /\$75 card/.test(await page.innerText('.score-wait')));
+  await page.click('[data-score=demo-b3]'); check('score: tap a box to open it', /So close/.test(await page.innerText('.rippy')) && /Only \$2\.50 short/.test(await page.innerText('.rippy')) && /Demo Football Value Box/.test(await page.innerText('#scoreCard')));
+  await page.click('[data-score=all]'); check('score: the last row goes back to all boxes', /All 4 finished boxes/.test(await page.innerText('#scoreCard')));
+  check('score: nothing to type anywhere', !(await page.$('#view input, #view select, #view textarea')));
+  await page.evaluate(function () { location.hash = '#grade'; }); await page.waitForSelector('#gradeCard'); check('score sits between Grade and Data', (await page.evaluate(function () { return [].map.call(document.querySelectorAll('nav.tabs a'), function (a) { return a.textContent; }).join(); })) === 'Buy,Rip,Pulls,Grade,Score,Data');
 
   check('no console errors', errors.length === 0, errors.join(' | '));
   await browser.close(); srv.close();

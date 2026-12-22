@@ -1,0 +1,115 @@
+{
+ "note": "Made-up boxes. app/score.js and the laptop's box_out.py must both give these numbers.",
+ "set": {
+  "feePct": 13.25,
+  "ship": 1.36
+ },
+ "boxes": [
+  {
+   "id": "a",
+   "product": "A",
+   "short": "A",
+   "ep": "1",
+   "paid": 100,
+   "cards": [
+    120,
+    20,
+    19.99,
+    1.57,
+    1.56,
+    0.5
+   ],
+   "sold": 5,
+   "best": {
+    "card": "X",
+    "median": 120,
+    "n": 3
+   }
+  },
+  {
+   "id": "b",
+   "product": "B",
+   "short": "B",
+   "ep": "2",
+   "paid": 50,
+   "cards": [
+    10,
+    2.5
+   ],
+   "sold": 2,
+   "gone": 1,
+   "best": {
+    "card": "Y",
+    "median": 10,
+    "n": 1
+   }
+  },
+  {
+   "id": "e",
+   "product": "E",
+   "short": "E",
+   "paid": 0,
+   "cards": [
+    4
+   ],
+   "sold": 1,
+   "best": {
+    "card": "W",
+    "median": 4,
+    "n": 2
+   }
+  },
+  {
+   "id": "c",
+   "product": "C",
+   "short": "C",
+   "paid": null,
+   "wait": "cost"
+  },
+  {
+   "id": "d",
+   "product": "D",
+   "short": "D",
+   "paid": 30,
+   "wait": "cards",
+   "best": {
+    "card": "Z",
+    "median": 31,
+    "n": 2
+   }
+  }
+ ],
+ "expect": [
+  [
+   "a",
+   100,
+   163.62,
+   127.43,
+   63.62,
+   164
+  ],
+  [
+   "e",
+   0,
+   4,
+   2.11,
+   4,
+   null
+  ],
+  [
+   "b",
+   50,
+   12.5,
+   8.12,
+   -37.5,
+   25
+  ]
+ ],
+ "all": [
+  150,
+  180.12,
+  137.66,
+  30.12,
+  120
+ ]
+}

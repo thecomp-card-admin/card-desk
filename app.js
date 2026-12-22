@@ -6,7 +6,7 @@ import { SUPABASE } from './config.js';
 import { clipNow, clipTime, num, validComp } from './app/math.js';
 import { joinFeed, readFeed } from './app/feed.js';
 
-export const APP_VER = '0.3.2';
+export const APP_VER = '0.4.0';
 export function defaults() {
   return {
     // feePct: eBay's share of a sale. taxPct: your own sales tax (blank until you set it). marginPct: room you want on a show buy.
@@ -80,7 +80,7 @@ export function setComp(pullId, comp) {
 export function loadFeed(text) {
   const f = readFeed(text); if (!f.ok) return f;
   store.update(function (d) {
-    d.comps = f.comps; d.feed = Object.assign({ gen: f.gen }, f.psa ? { psa: f.psa } : {});
+    d.comps = f.comps; d.feed = Object.assign({ gen: f.gen }, f.psa ? { psa: f.psa } : {}, f.boxes.length ? { boxes: f.boxes } : {});
     if (f.hasDrops) d.drops = d.drops.filter(function (x) { return x.src !== 'feed'; }).concat(f.drops);
   });
   return f;
@@ -91,7 +91,7 @@ export function loadFeed(text) {
 export function book(d) {
   d = d || store.get();
   const a = d.auto; if (a && a.gen && a.gen >= (d.feed.gen || '')) return a;
-  return { gen: d.feed.gen || '', comps: d.comps, drops: d.drops, psa: d.feed.psa || null, sha: '' };
+  return { gen: d.feed.gen || '', comps: d.comps, drops: d.drops, psa: d.feed.psa || null, boxes: d.feed.boxes || [], sha: '' };
 }
 const FEED_EVERY = 10 * 60000; let feedAt = 0, feedBusy = null; const feedFns = new Set();
 export function onFeed(fn) { feedFns.add(fn); }
@@ -102,10 +102,10 @@ export function pullFeed(force) {
   feedBusy = (async function () {
     const m = await acct.rest('GET', q + '&id=eq.meta'); feedAt = Date.now();
     const top = (m || []).filter(function (r) { return r.data; }).sort(function (a, b) { return b.u - a.u; })[0], cur = store.get().auto;
-    if (!top || (cur && cur.sha === top.data.sha)) return false;
+    if (!top || (cur && cur.sha === top.data.sha && cur.boxes)) return false;
     const f = joinFeed((await acct.rest('GET', q + '&order=id.asc&limit=100')).filter(function (r) { return r.user_id === top.user_id; }));
     if (!f || !f.comps.length || (cur && cur.gen > f.gen)) return false;
-    store.update(function (d) { d.auto = { gen: f.gen, sha: f.sha, psa: f.psa, comps: f.comps, drops: f.drops }; });
+    store.update(function (d) { d.auto = { gen: f.gen, sha: f.sha, psa: f.psa, comps: f.comps, drops: f.drops, boxes: f.boxes }; });
     feedFns.forEach(function (fn) { fn(f); }); return true;
   })().catch(function () { return false; }).finally(function () { feedBusy = null; });
   return feedBusy;

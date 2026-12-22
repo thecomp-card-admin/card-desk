@@ -50,4 +50,27 @@ with tempfile.TemporaryDirectory() as t:
     check('two overlapping reads give the same comps as one', r.returncode == 0 and json.load(open(o3))['comps'] == f['comps'], r.stderr)
     check('reads that do not meet are refused', run(p1 + ',' + w('p3.json', {'rows': {'40': rows['4']}}), o3).returncode != 0)
     check('something that is not the Cards tab is refused', run(w('x.json', {'rows': {'1': ['Date']}}), o2).returncode != 0)
+# Boxes for the Score tab, on a made-up Board.
+C = lambda ep, name, med, n, notes='', st='Inventoried', sold=None: [ep, name, '', st, med, n, None, sold] + [None] * 7
+cr = {'1': H, '2': C(1, 'Guy A #1 Gold', 30.5, 4), '3': C(1, 'Guy B #2', 1.25, 2, st='Sold', sold=2.0), '4': C(1, 'Guy C', None, 0), '5': C(1, 'TOTAL', 31.75, '2 priced'), '6': C(1, 'Bulk base (~90 cards)', 3, 8),
+      '7': C('XY box', 'Guy D #4', 9, 3), '8': C('Ep 7 XY', 'Guy E', 0.5, 0), '9': C('XY box', 'TOTAL', 9, '2 cards: 1 sold + 0 bulk + 1 EST'), '10': C('Cal D5', 'Big Card #26', 460, 15), '11': C(8, 'Guy F', 5, 1), '12': C(8, 'TOTAL', 6, '1 priced')}
+BX = lambda ep, name, paid, st='Ripped': {'Ep': ep, 'Product': name, 'Status': st, 'All-in cost': paid}
+tb = [BX(1.0, '2026 Topps Test BB hobby', 100), BX(None, '2025 Panini XY FB Hobby Box (standard, 2 auto)', 50), BX(None, '2025 Panini Absolute FB Countdown Calendar', 60), BX(None, '2026 Topps Test Chrome FB hanger x2', None), BX(None, '2026 Topps Sealed BB', 80, 'Sealed'), BX(8, '2026 Topps Off BK', 20)]
+bx, notes = B.boxes(cr, tb, {'XY box': '2025 Panini XY Football', 'Cal D5': '2025 Panini Absolute Football'}, T); bb = {x['id']: x for x in bx}
+a = bb['2026-topps-test-baseball']
+check('box: cost, cards and best card; bulk and unpriced left out', a['paid'] == 100 and a['cards'] == [30.5, 1.25] and a['sold'] == 2 and a['gone'] == 1 and a['best'] == {'card': 'Guy A #1 Gold', 'median': 30.5, 'n': 4} and a['ep'] == '1', a)
+check('box: with no episode number the product name finds it', bb['2025-panini-xy-football']['cards'] == [9] and bb['2025-panini-xy-football']['short'] == 'XY Football', bb['2025-panini-xy-football'])
+check('box: no TOTAL row, no cost, or a total that does not match = waiting', [bb[k].get('wait') for k in ('2025-panini-absolute-football-countdown-calendar', '2026-topps-test-chrome-football-hanger-x2', '2026-topps-off-basketball')] == ['cards', 'cost', 'total'] and any('Off' in n for n in notes), (bx, notes))
+check('box: a sealed box is not opened yet', len(bx) == 5)
+check('box: cards with no box are reported', any('7' in n for n in notes), notes)
+check('names: old boxes and look-alikes keep the year', B.short_names(['2022 Topps Chrome Baseball', '2026 Topps Chrome Football hanger x2', '2025 Topps Chrome Football hanger', '2026-27 Topps Flagship Basketball'], T) == ['2022 Chrome Baseball', '2026 Chrome FB hanger x2', '2025 Chrome FB hanger', 'Flagship Basketball'])
+with tempfile.TemporaryDirectory() as t:
+    w = lambda n, o: (json.dump(o, open(os.path.join(t, n), 'w')), os.path.join(t, n))[1]; hd = ['Ep', 'Product', 'Type', 'Status', 'All-in cost']
+    good = {'rows': {'1': hd, '2': [1, '2026 Topps Test BB hobby', None, 'Ripped', {'number': 100, 'shown': '$100.00'}]}}; o = os.path.join(t, 'o.json')
+    base = {k: list(v) for k, v in cr.items()}; base['2'][10] = 'Comp 7 Dec: median $30.50, n=4'
+    run = lambda *x: subprocess.run([sys.executable, B.__file__, *x, '--today', '2026-12-22'], capture_output=True, text=True); cards = w('c.json', {'rows': base})
+    r = run(cards, o, '--boxes', w('b.json', good)); f = json.load(open(o)); check('--boxes puts the box in the feed', r.returncode == 0 and f['boxes'][0]['cards'] == [30.5, 1.25], r.stderr)
+    o2 = os.path.join(t, 'o2.json'); run(cards, o2, '--prev', o); check('--prev keeps the boxes when the Boxes tab was not read', json.load(open(o2))['boxes'] == f['boxes'])
+    bad2 = {'rows': {'1': hd, '2': [1, '2026 Topps Test BB hobby', None, 'Ripped', None]}}; r = run(cards, o2, '--prev', o, '--boxes', w('b2.json', bad2)); check('a finished box that vanishes stops the build', r.returncode != 0 and 'finished boxes' in r.stderr, r.stderr)
+    check('changed columns are refused', run(cards, o2, '--boxes', w('b3.json', {'rows': {'1': ['Ep', 'Name']}})).returncode != 0)
 print('all feed checks passed' if not bad else '%d failed' % bad); sys.exit(1 if bad else 0)

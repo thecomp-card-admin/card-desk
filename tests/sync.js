@@ -83,6 +83,11 @@ async function until(fn, ms, what) { const end = Date.now() + ms; while (Date.no
   check('feed: a half-arrived update is ignored', /\$200\.00/.test(await ph.innerText('.glist')));
   await hubPush(half.slice(2)); await ph.reload(); await until(async function () { return /\$999\.00/.test(await ph.innerText('.glist')); }, 8000, 'feed update'); check('feed: the full update replaces the old prices', true);
   await rd('/rest/v1/rpc/push_slate', tk, { method: 'POST', body: JSON.stringify({ p_app: 'card-desk', p_rows: [{ store: 'comp', id: 'a', u: 9e15, data: { x: 1 } }] }) });
+  const bx = feedRows('s3', [C('g1', 999), C('g3', 5)], 30); bx[0].data.boxes = 1; bx[2].data.boxes = [{ id: 'b1', product: 'Sync Test Box', short: 'Sync Box', paid: 10, cards: [30, 1], sold: 2 }];
+  await hubPush(bx); await ph.reload(); await ph.evaluate(function () { location.hash = '#score'; }); await until(function () { return ph.$('#scoreCard'); }, 8000, 'boxes on the phone');
+  check('feed: boxes reach the Score tab by themselves', /Sync Box/.test(await ph.innerText('.glist')) && /\$31\.00/.test(await ph.innerText('#scoreCard')));
+  await ph.evaluate(function () { const k = 'card-desk:data', o = JSON.parse(localStorage.getItem(k)); delete o.data.auto.boxes; localStorage.setItem(k, JSON.stringify(o)); });
+  await ph.reload(); await until(function () { return ph.$('#scoreCard'); }, 8000, 'boxes after an app update'); check('feed: a copy saved by the older app is fetched again', true);
   check('hub writes never touch VP rows', (await sb.rows("where app='card-desk' and store='comp' and id='a' and user_id=(select id from auth.users where email='vp@example.com')"))[0].data.median === 42);
   check('no page errors', errs.length === 0, errs.join(' | '));
   await br.close(); srv.close(); if (sb.stop) await sb.stop();
