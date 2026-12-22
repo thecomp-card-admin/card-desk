@@ -1,7 +1,7 @@
 {
   "name": "card-desk",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "scripts": {
     "test": "node tests/unit.mjs && python3 tests/feed_test.py && node tests/offline.js && node tests/look.js",
     "test:sync": "node tests/sync.js"

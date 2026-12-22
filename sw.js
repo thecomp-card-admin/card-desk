@@ -1,7 +1,7 @@
 // Card Desk service worker. Bump VERSION on every deploy so phones pick up changes.
 // Navigations: network first, cache fallback (fresh when online, works offline).
 // Other GET requests (same origin): cache first, refreshed in the background.
-const VERSION = 'card-desk-v0.3.0';
+const VERSION = 'card-desk-v0.3.1';
 const ASSETS = [
   './', './index.html', './app.js', './config.js',
   './app/ui.js', './app/rippy.js', './app/echo.js', './app/math.js', './app/feed.js', './app/export.js', './app/grade.js', './app/gradeview.js', './app/app.css',
