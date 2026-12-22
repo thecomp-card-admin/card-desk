@@ -97,6 +97,11 @@ t('score: what Rippy says', () => {
   assert.equal(S.sayScore(S.scoreBox({ id: 'z', product: 'Z', paid: 10, cards: [9], sold: 1 }, SF.set)).p, 'Only $1.00 short.');
   assert.equal(S.sayScore(S.scoreBox({ id: 'z', product: 'Z', paid: 10, cards: [10.5], sold: 1 }, SF.set)).p, 'Worth $1 more than you paid. Fees would eat that.');
 });
+t('score: a newer price is shown beside the Board total, never instead of it', () => {
+  const b = F.readBoxes([{ id: 'a', product: 'A', paid: 100, cards: [90, 20], sold: 2, newer: [{ card: 'X', was: 90, now: 60, asof: '2026-12-22' }, { card: 'gone', was: 7, now: 9, asof: '2026-12-22' }] }, { id: 'b', product: 'B', paid: 50, cards: [10], sold: 1 }]);
+  const s = S.scoreBoard(b, SF.set), a = s.done[0]; assert.equal(a.worth, 110); assert.equal(a.now.worth, 80); assert.equal(a.now.keep, 59.4); assert.equal(a.now.cards.length, 1); assert.equal(s.all.won, 1); assert.equal(s.all.now.won, 0); assert.equal(s.all.now.worth, 90);
+  assert.equal(S.sayScore(a).h, 'Not any more'); assert.equal(S.sayScore(a).p, 'It paid off, then the price fell. Now $20 short.'); assert.equal(S.sayScore(s.all).h, '0 of 2 paid off'); assert.equal(S.sayScore(s.done[1]).h, 'Didn\u2019t pay off');
+});
 t('feed: boxes with bad numbers wait instead of counting', () => {
   const b = F.readBoxes([{ id: 'a', product: 'A', paid: 'free', cards: [1] }, { id: 'b', product: 'B', paid: 5, cards: [1, 'x'] }, { id: 'c', product: 'C', paid: 5, cards: [1], sold: 9 }, { id: 'c', product: 'dup', paid: 1, cards: [1] }, {}]);
   assert.deepEqual(b.map(function (x) { return x.wait || x.sold; }), ['cost', 'cards', 1]);

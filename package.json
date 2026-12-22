@@ -1,7 +1,7 @@
 {
   "name": "card-desk",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.4.1",
   "scripts": {
     "test": "node tests/unit.mjs && python3 tests/feed_test.py && node tests/offline.js && node tests/look.js",
     "test:sync": "node tests/sync.js"
@@ -23,6 +23,7 @@
       "?demo=1#score",
       "?demo=1#score >> [data-score=demo-b3]",
       "?demo=1#score >> [data-score=demo-b1] >> .score-wait summary",
+      "?demo=1#score >> [data-score=demo-b2]",
       "?demo=1#data",
       "#grade",
       "#score",

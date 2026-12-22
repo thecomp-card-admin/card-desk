@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory() as t:
     check('reads that do not meet are refused', run(p1 + ',' + w('p3.json', {'rows': {'40': rows['4']}}), o3).returncode != 0)
     check('something that is not the Cards tab is refused', run(w('x.json', {'rows': {'1': ['Date']}}), o2).returncode != 0)
 # Boxes for the Score tab, on a made-up Board.
-C = lambda ep, name, med, n, notes='', st='Inventoried', sold=None: [ep, name, '', st, med, n, None, sold] + [None] * 7
+C = lambda ep, name, med, n, notes='', st='Inventoried', sold=None: [ep, name, '', st, med, n, None, sold, None, None, notes] + [None] * 4
 cr = {'1': H, '2': C(1, 'Guy A #1 Gold', 30.5, 4), '3': C(1, 'Guy B #2', 1.25, 2, st='Sold', sold=2.0), '4': C(1, 'Guy C', None, 0), '5': C(1, 'TOTAL', 31.75, '2 priced'), '6': C(1, 'Bulk base (~90 cards)', 3, 8),
       '7': C('XY box', 'Guy D #4', 9, 3), '8': C('Ep 7 XY', 'Guy E', 0.5, 0), '9': C('XY box', 'TOTAL', 9, '2 cards: 1 sold + 0 bulk + 1 EST'), '10': C('Cal D5', 'Big Card #26', 460, 15), '11': C(8, 'Guy F', 5, 1), '12': C(8, 'TOTAL', 6, '1 priced')}
 BX = lambda ep, name, paid, st='Ripped': {'Ep': ep, 'Product': name, 'Status': st, 'All-in cost': paid}
@@ -63,6 +63,10 @@ check('box: with no episode number the product name finds it', bb['2025-panini-x
 check('box: no TOTAL row, no cost, or a total that does not match = waiting', [bb[k].get('wait') for k in ('2025-panini-absolute-football-countdown-calendar', '2026-topps-test-chrome-football-hanger-x2', '2026-topps-off-basketball')] == ['cards', 'cost', 'total'] and any('Off' in n for n in notes), (bx, notes))
 check('box: a sealed box is not opened yet', len(bx) == 5)
 check('box: cards with no box are reported', any('7' in n for n in notes), notes)
+cr2 = dict(cr, **{'2': C(1, 'Guy A #1 Gold', 30.5, 4, 'GRADE SWEEP 22 Dec (t): RAW 30d Nov 22-Dec 22 median $12.25, n=9. PSA 10 n=0, PSA 9 n=0|Re-pull 23 Nov: median $30.50, n=4'), '20': C('Cal D6', 'Guy G', 2, 1), '21': C('Cal D5', 'TOTAL', 460, '1 priced'), '22': C('Cal D6', 'TOTAL', 2, '1 priced')})
+b2 = {x['id']: x for x in B.boxes(cr2, tb, {'XY box': '2025 Panini XY Football', 'Cal D5': '2025 Panini Absolute Football', 'Cal D6': '2025 Panini Absolute Football'}, T)[0]}; a = b2['2026-topps-test-baseball']
+check('box: a newer raw price is noted, the Board total stays', a['cards'] == [30.5, 1.25] and a['newer'] == [{'card': 'Guy A #1 Gold', 'was': 30.5, 'now': 12.25, 'n': 9, 'asof': '2026-12-22'}], a)
+check('box: logged in parts, it counts once every part has a total', b2['2025-panini-absolute-football-countdown-calendar'].get('cards') == [460, 2], b2)
 check('names: old boxes and look-alikes keep the year', B.short_names(['2022 Topps Chrome Baseball', '2026 Topps Chrome Football hanger x2', '2025 Topps Chrome Football hanger', '2026-27 Topps Flagship Basketball'], T) == ['2022 Chrome Baseball', '2026 Chrome FB hanger x2', '2025 Chrome FB hanger', 'Flagship Basketball'])
 with tempfile.TemporaryDirectory() as t:
     w = lambda n, o: (json.dump(o, open(os.path.join(t, n), 'w')), os.path.join(t, n))[1]; hd = ['Ep', 'Product', 'Type', 'Status', 'All-in cost']

@@ -39,7 +39,9 @@ export function readBoxes(list) {
     const x = { id: String(b.id).slice(0, 100), product: String(b.product).slice(0, 160), short: String(b.short || b.product).slice(0, 80), ep: String(b.ep || ''), paid: ok(b.paid) && b.paid >= 0 ? b.paid : null };
     if (b.best && b.best.card && ok(b.best.median) && b.best.median > 0 && b.best.n >= 1) x.best = { card: String(b.best.card).slice(0, 160), median: b.best.median, n: Math.floor(b.best.n) };
     if (b.wait || x.paid == null || !cards.length || cards.length !== b.cards.length) x.wait = ['cost', 'cards', 'total'].indexOf(b.wait) >= 0 ? b.wait : x.paid == null ? 'cost' : 'cards';
-    else { x.cards = cards; x.sold = Math.max(0, Math.min(cards.length, Math.floor(Number(b.sold) || 0))); x.gone = Math.max(0, Math.floor(Number(b.gone) || 0)); }
+    else { x.cards = cards; x.sold = Math.max(0, Math.min(cards.length, Math.floor(Number(b.sold) || 0))); x.gone = Math.max(0, Math.floor(Number(b.gone) || 0));
+      const nw = (Array.isArray(b.newer) ? b.newer : []).filter(function (c) { return c && c.card && ok(c.now) && c.now > 0 && cards.indexOf(c.was) >= 0 && /^\d{4}-\d\d-\d\d$/.test(c.asof); }).slice(0, 50);
+      if (nw.length) x.newer = nw.map(function (c) { return { card: String(c.card).slice(0, 160), was: c.was, now: c.now, asof: c.asof }; }); }
     out.push(x);
   });
   return out;

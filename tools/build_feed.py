@@ -21,6 +21,7 @@ and the feed carries the PSA fee table with the day it was checked on psacard.co
 
 For the Score tab (--boxes) the feed carries every opened box: what was paid (Boxes tab, all-in cost) and each priced card's value.
   A box counts only when it has a final cost and the Cards tab has a TOTAL row that the priced cards add up to, to the cent.
+  When Sales Desk's newer grade sweep found a different raw price, the box also says so (newer); the Board total itself is not changed.
   The rest go in as waiting, with the reason. Bulk lots are left out, as in the Board's own totals.
 
 Usage: build_feed.py cards.json out.json [--episodes 1,2,3] [--min-n 1] [--products p.json] [--drops releases.json]
@@ -299,12 +300,15 @@ def boxes(rows, table, products, today):
     """[{...}] for the Score tab, plus notes for the weekly task. Prices are never filled in: a box that does not add up waits."""
     keys = {}
     for r in sorted((k for k in rows if k != '1'), key=int):
-        row = rows[r] + [None] * 15; name = text(row[1]); g = keys.setdefault(ep_key(cell(row[0])), {'m': [], 'n': 0, 'gone': 0, 'total': None, 'said': '', 'best': None})
+        row = rows[r] + [None] * 15; name = text(row[1]); g = keys.setdefault(ep_key(cell(row[0])), {'m': [], 'n': 0, 'gone': 0, 'total': None, 'said': '', 'best': None, 'newer': []})
         med, n = num(row[4]), num(row[5])
         if name.startswith('TOTAL'):
             g['total'], g['said'] = med, text(row[5])
         elif name and not name.startswith('Bulk') and med and med > 0:
             g['m'].append(round(med, 2)); g['n'] += bool(n and n >= 1); g['gone'] += text(row[3]) in ('Sold', 'Shipped') or bool(num(row[7]))
+            notes_ = text(row[10]) + '|' + text(row[14]); raw = graded(notes_, today).get('raw'); was = basis(notes_, med, n, today) if raw and n and n >= 1 else None
+            if raw and raw['median'] != round(med, 2) and (was is None or raw['asof'] > was.isoformat()):   # the Board keeps the aired price; say what newer sales are
+                g['newer'].append({'card': re.sub(r'\s*\([^)]*$|\s*\([^)]{24,}\)', '', clean_name(name)).strip(' ,;'), 'was': round(med, 2), 'now': raw['median'], 'n': raw['n'], 'asof': raw['asof']})
             if n and n >= 1 and (g['best'] is None or med > g['best']['median']):
                 label = re.sub(r'\s*\([^)]*$|\s*\([^)]{24,}\)', '', clean_name(name)).strip(' ,;')
                 g['best'] = {'card': label, 'median': round(med, 2), 'n': int(n)}
@@ -332,7 +336,7 @@ def boxes(rows, table, products, today):
         best = max((g['best'] for g in gs if g['best']), key=lambda c: c['median'], default=None)
         if best:
             x['best'] = best
-        total = gs[0]['total'] if len(gs) == 1 else None
+        total = sum(g['total'] for g in gs) if gs and all(g['total'] is not None for g in gs) else None   # a box logged in parts needs every part's total
         if paid is None:
             x['wait'] = 'cost'
         elif total is None:
@@ -340,10 +344,14 @@ def boxes(rows, table, products, today):
         elif abs(sum(m) - total) > 0.011:
             x['wait'] = 'total'; notes.append('%s: priced cards add up to $%.2f, the Board total says $%.2f' % (full[i], sum(m), total))
         else:
-            s = re.search(r'(\d+) sold', gs[0]['said'])
-            x['cards'] = sorted(m, reverse=True); x['sold'] = min(len(m), int(s.group(1)) if s else gs[0]['n'] if 'EST' in gs[0]['said'] else len(m))
-            if gs[0]['gone']:
-                x['gone'] = gs[0]['gone']
+            def real(g):
+                s = re.search(r'(\d+) sold', g['said'])
+                return min(len(g['m']), int(s.group(1)) if s else g['n'] if 'EST' in g['said'] else len(g['m']))
+            x['cards'] = sorted(m, reverse=True); x['sold'] = sum(real(g) for g in gs)
+            if any(g['gone'] for g in gs):
+                x['gone'] = sum(g['gone'] for g in gs)
+            if any(g['newer'] for g in gs):
+                x['newer'] = [c for g in gs for c in g['newer']]
         out.append(x)
     if len({x['id'] for x in out}) != len(out):
         raise SystemExit('Two boxes on the Board have the same product name.')

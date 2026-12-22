@@ -94,7 +94,15 @@
       "card": "Rookie catcher auto",
       "median": 12.5,
       "n": 5
-     }
+     },
+     "newer": [
+      {
+       "card": "Rookie catcher auto",
+       "was": 12.5,
+       "now": 9.25,
+       "asof": "2026-12-14"
+      }
+     ]
     },
     {
      "id": "demo-b3",

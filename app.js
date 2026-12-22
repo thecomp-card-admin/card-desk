@@ -6,7 +6,7 @@ import { SUPABASE } from './config.js';
 import { clipNow, clipTime, num, validComp } from './app/math.js';
 import { joinFeed, readFeed } from './app/feed.js';
 
-export const APP_VER = '0.4.0';
+export const APP_VER = '0.4.1';
 export function defaults() {
   return {
     // feePct: eBay's share of a sale. taxPct: your own sales tax (blank until you set it). marginPct: room you want on a show buy.
