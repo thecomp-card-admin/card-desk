@@ -6,7 +6,7 @@ import { SUPABASE } from './config.js';
 import { clipNow, clipTime, num, validComp } from './app/math.js';
 import { joinFeed, readFeed } from './app/feed.js';
 
-export const APP_VER = '0.3.1';
+export const APP_VER = '0.3.2';
 export function defaults() {
   return {
     // feePct: eBay's share of a sale. taxPct: your own sales tax (blank until you set it). marginPct: room you want on a show buy.
@@ -111,7 +111,7 @@ export function pullFeed(force) {
   return feedBusy;
 }
 sync.on(function (s) { if (s.state === 'ok') pullFeed(); });
-// The card on the Grade tab is shared, so tapping one on the phone puts it on the Echo.
+// The last card opened on the Grade tab, kept in the account so every signed-in device opens on it.
 export function pickGrade(id) { if ((store.get().grade || {}).pick !== id) store.update(function (d) { d.grade = { pick: id }; }); }
 
 // Demo seed: move its clock so the demo session is always "rolling" at the moment you open it.

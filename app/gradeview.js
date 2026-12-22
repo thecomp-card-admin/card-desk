@@ -1,4 +1,4 @@
-// Shared pieces of the Grade screens (phone tab and Echo page). Text and markup only, no storage.
+// Pieces of the Grade tab. Text and markup only, no storage. Phone only: the Echo is just the rip scoreboard (VP 12-22).
 import { STAMP, gradeList, counts, say } from './grade.js';
 import { NEED } from './export.js';
 import { fmt } from '../kit/fmt.js';
@@ -8,11 +8,9 @@ export function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, f
 export function shortDate(d) { return new Date(d + 'T12:00').toLocaleDateString(fmt.locale, { month: 'short', day: 'numeric' }); }
 
 // Everything a Grade screen needs, worked out once. pick: the card last tapped on any device.
-export function gradeModel(book, set, pick, onlyLook) {
+export function gradeModel(book, set, pick) {
   const all = gradeList(book.comps, book.psa, set, fmt.day()), n = counts(all), look = all.length - n.skip;
-  const list = onlyLook && look ? all.filter(function (x) { return x.call !== 'skip'; }) : all;
-  let i = list.findIndex(function (x) { return x.id === pick; }); if (i < 0) i = 0;
-  return { all: all, list: list, look: look, i: i, c: list[i] || null };
+  return { all: all, look: look, c: all.find(function (x) { return x.id === pick; }) || all[0] || null };
 }
 export function stampHtml(x) { return '<span class="stamp" data-call="' + x.call + '">' + STAMP[x.call] + '</span>'; }
 export function rippyLine(x) { const s = say(x); return rippySay(x.call, s.h, s.p); }

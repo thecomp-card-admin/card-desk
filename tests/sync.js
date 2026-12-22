@@ -78,11 +78,7 @@ async function until(fn, ms, what) { const end = Date.now() + ms; while (Date.no
   check('feed: arrives on the phone by itself, no file', /Card g1/.test(await ph.innerText('#gradeCard')) && /updates by itself/.test(await ph.evaluate(function () { location.hash = '#data'; return new Promise(function (r) { setTimeout(function () { r(document.body.innerText); }, 200); }); })));
   const mine = await sb.rows("where app='card-desk' and user_id=(select id from auth.users where email='vp@example.com') and (store='feed' or id in ('g1','g2'))");
   check('feed: stays out of VP\'s own records', mine.length === 0, mine.length + ' rows');
-  await ec.goto('about:blank'); await ec.goto(url + 'echo/#grade'); await until(function () { return ec.$('.gr-foot'); }, 8000, 'feed on the echo'); check('feed: arrives on the Echo too', true);
-  await ph.goto(url + '#grade'); await ph.waitForSelector('#gMore'); await ph.click('#gMore'); await ph.click('[data-grade=g2]');
-  await until(async function () { return /Card g2/.test(await ec.innerText('.gr-main')); }, 20000, 'phone pick on echo'); check('a card tapped on the phone opens on the Echo', true);
-  await ec.click('[data-g=next]'); await sleep(1800); await ph.evaluate(function () { window.dispatchEvent(new Event('online')); });
-  await until(async function () { return /Card g1/.test(await ph.innerText('#gradeCard')); }, 8000, 'echo pick on phone'); check('and Next on the Echo moves the phone', true);
+  await ph.goto(url + '#grade'); await ph.waitForSelector('#gMore'); await ph.click('#gMore');
   const half = feedRows('s2', [C('g1', 999), C('g3', 5)], 20); await hubPush(half.slice(0, 2)); await ph.reload(); await sleep(2500);
   check('feed: a half-arrived update is ignored', /\$200\.00/.test(await ph.innerText('.glist')));
   await hubPush(half.slice(2)); await ph.reload(); await until(async function () { return /\$999\.00/.test(await ph.innerText('.glist')); }, 8000, 'feed update'); check('feed: the full update replaces the old prices', true);

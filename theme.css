@@ -69,13 +69,9 @@ input, select { border-color: var(--line); border-radius: 4px; background: var(-
 
 /* Grade: the stamp, the three bars, the list */
 .stamp { background: #a01320; color: #fff; } .stamp[data-call=clean] { background: #ecab37; color: #21242e; } .stamp[data-call=submit] { background: #17603a; color: #fff; } .stamp[data-call=wait] { background: #2c3c80; color: #fff; } :root[data-look=dark] .stamp[data-call=wait] { background: #4a5cab; }
-.card .stamp, .echo .gr-main .stamp { font-family: var(--font-display); font-weight: 900; border: 3px solid var(--ring); border-radius: 6px; transform: rotate(-5deg); } .card .stamp { font-size: 1.15rem; line-height: 1.15; padding: .3rem .6rem; }
-.echo .gr-main .stamp { border-width: 7px; border-radius: 14px; }
+.card .stamp { font-family: var(--font-display); font-weight: 900; border: 3px solid var(--ring); border-radius: 6px; transform: rotate(-5deg); } .card .stamp { font-size: 1.15rem; line-height: 1.15; padding: .3rem .6rem; }
 :root { --ring: #21242e; --track: #21242e; --picked: #ffe9b8; --rule: #a9adc2; } :root[data-look=dark] { --ring: #f0f2fa; --track: #0f111a; --picked: #5a4a22; --rule: #4c5478; }
 .track { background: var(--track); } .track > i { background: #9fbee7; } .track > i[data-b=ten] { background: #ecab37; } .track > i[data-b=nine] { background: #f68d1f; }
 .glist { background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; } .glist h2, .gmore { background: var(--stripe); }
 .grow-line, .gmore { border-top-color: var(--rule); } .grow-line[aria-pressed=true] { background: var(--picked); } .grow-line[aria-pressed=true] small { color: var(--text); }
 .on-bg { color: var(--on-bg); } :root { --on-bg: #11131a; } :root[data-look=dark] { --on-bg: #b9bfd6; }
-.echo .gr-title { font-family: var(--font-display); font-weight: 900; font-size: 30px; text-transform: uppercase; } .echo .gr-top { font-size: 24px; }
-.echo .gr-main { background: var(--surface); border: 2px solid var(--line); border-radius: 8px; box-shadow: inset 0 3px 0 var(--hi), inset 0 -4px 0 var(--lo); } .echo .gr-need { font-family: var(--font-display); font-weight: 900; }
-.echo .gr-keep { background: var(--surface-2); border: 2px solid var(--line); border-radius: 8px; }

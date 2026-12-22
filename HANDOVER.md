@@ -1,9 +1,9 @@
 # Card Desk handover
 
-v0.3.0 (12-22): Grade tab and Echo Grade page. Comps arrive by themselves every week.
+v0.3.2 (12-22): Grade tab, phone only (VP: not needed on the Echo; the Echo page was in 0.3.0-0.3.1, see cef94f1). Comps arrive by themselves every week.
 
-- `app/math.js` pure maths + clip clock · `app/grade.js` grade-or-skip maths · `app/gradeview.js` pieces both Grade screens share · `app/feed.js` comps feed reader · `app/export.js` export schema v1 · `app/ui.js` phone · `app/echo.js` scoreboard + Grade page (`echo/#grade`) · `app.js` storage, sync records, feed pull, actions
-- Sync records (app `card-desk`): `set/main`, `set/feed`, `set/grade` (the card on show, so phone and Echo follow each other), `ses`, `pull`, `box`, `drop`, `buy`, `comp`
+- `app/math.js` pure maths + clip clock · `app/grade.js` grade-or-skip maths · `app/gradeview.js` Grade tab markup · `app/feed.js` comps feed reader · `app/export.js` export schema v1 · `app/ui.js` phone · `app/echo.js` scoreboard · `app.js` storage, sync records, feed pull, actions
+- Sync records (app `card-desk`): `set/main`, `set/feed`, `set/grade` (the last card opened), `ses`, `pull`, `box`, `drop`, `buy`, `comp`
 - Clip clock: a pull stores the wall time and clip number; its video time is worked out from the clip's start and head start, so fixing a clip's head start fixes every pull in it
 - A comp is copied onto the pull with its date, so an aired number does not drift
 - Every deploy: bump `VERSION` in `sw.js`, keep `ASSETS` complete, run `npm test` (and `npm run test:sync`, needs a local Postgres)

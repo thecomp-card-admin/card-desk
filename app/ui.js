@@ -245,7 +245,7 @@ function vPulls() {
 
 // ---------------------------------------------------------------- Grade
 function vGrade() {
-  const d = store.get(), b = A.book(d), m = gradeModel(b, d.set, (d.grade || {}).pick, false), x = m.c;
+  const d = store.get(), b = A.book(d), m = gradeModel(b, d.set, (d.grade || {}).pick), x = m.c;
   if (!x) { const e = emptyText(b, A.acct.state().signedIn); view.innerHTML = rippySay('idle', e.h, e.p); return; }
   const more = m.all.length - m.look, open = showSkips || x.call === 'skip' || !m.look;
   const row = function (r) {

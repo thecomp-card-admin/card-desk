@@ -92,12 +92,6 @@ function check(name, ok, detail) {
   const r0 = await de.textContent('.sb-side'); await de.click('[data-t=hit]');
   check('echo: tap logs a pull with the clip time', /14:3\d$/.test((await de.textContent('.sb-side .line .t')).trim()) && (await de.textContent('.sb-side')) !== r0, await de.textContent('.sb-side .line .t'));
   await de.click('[data-a=undo]'); check('echo: undo removes it', (await de.textContent('.sb-side')) === r0);
-  await de.evaluate(function () { location.hash = '#grade'; }); await de.reload(); await de.waitForSelector('.gr-foot');
-  const g1 = await de.evaluate(function () { const f = document.querySelector('.gr-foot').getBoundingClientRect(); return { bottom: f.bottom, small: [].some.call(document.querySelectorAll('.gr-foot .btn'), function (b) { return b.getBoundingClientRect().height < 88 || b.scrollWidth > b.clientWidth + 1; }), clip: [].some.call(document.querySelectorAll('.gr-main, .gr-keep'), function (x) { return x.scrollHeight > x.clientHeight + 1; }), t: document.body.innerText }; });
-  check('echo grade: fits, big taps, first card is the one to submit', g1.bottom <= 800 && !g1.small && !g1.clip && /SUBMIT/.test(g1.t) && /\$379\.15/.test(g1.t) && /Card 1 of 8/.test(g1.t), JSON.stringify(g1));
-  await de.click('[data-g=next]'); check('echo grade: Next card', /IF CLEAN/.test(await de.innerText('.gr-main'))); await de.click('[data-g=prev]'); await de.click('[data-g=prev]'); check('echo grade: Previous wraps to the last card', /Card 8 of 8/.test(await de.innerText('.gr-top')));
-  await de.click('[data-g=only]'); check('echo grade: only cards worth a look', /of 4/.test(await de.innerText('.gr-top')) && /Show all 8/.test(await de.innerText('.gr-foot')));
-  await de.click('[data-g=board]'); check('echo grade: back to the scoreboard', !!(await de.$('.sb-foot')));
   await de.close();
 
   await echo.close(); await page.bringToFront();
