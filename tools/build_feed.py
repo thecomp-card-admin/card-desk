@@ -151,6 +151,24 @@ def build(rows, today, episodes=None, min_n=1, products=None):
     return out, skipped
 
 
+def roster(rows, products=None):
+    """Every named card on the Board, priced or not. No prices here: it tells the automatic pull lists which card a name can be."""
+    out, seen = [], set()
+    for r in sorted(rows, key=int):
+        row = rows[r] + [None] * 15; name, ep = text(row[1]), ep_key(cell(row[0]))
+        if r == '1' or not name or re.match(r'TOTAL|Bulk|Other notables', name):
+            continue
+        nm = clean_name(name); cid = slug(ep + '-' + nm)
+        if cid in seen:
+            continue
+        # Production notes after the card number are not part of the name. The id keeps the full form, so it matches the comp's.
+        short = re.sub(r'\s*\([^)]*$|\s*\([^)]{24,}\)', '', re.split(r'(?<!Jr)(?<!Sr)\. [A-Z]', nm)[0]).strip(' ,;')
+        seen.add(cid); out.append({'id': cid, 'card': short, 'ep': ep})
+        if products and ep in products:
+            out[-1]['product'] = products[ep]
+    return out
+
+
 def drops(path):
     d = json.load(open(path, encoding='utf-8-sig'))
     res = []
@@ -171,7 +189,7 @@ def main():
     d = d.get('value', d)
     products = json.load(open(o.products, encoding='utf-8-sig')) if o.products else None
     comps, skipped = build(d['rows'], today, set(o.episodes.split(',')) if o.episodes else None, o.min_n, products)
-    feed = {'v': 1, 'kind': 'card-feed', 'gen': today.isoformat(), 'comps': comps}
+    feed = {'v': 1, 'kind': 'card-feed', 'gen': today.isoformat(), 'comps': comps, 'roster': roster(d['rows'], products)}
     if o.drops:
         feed['drops'] = drops(o.drops)
     with open(o.out, 'w', encoding='utf-8') as f:
